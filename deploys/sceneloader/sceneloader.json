@@ -1,0 +1,34 @@
+{
+   "comment": "SCENE action loader. Data.Scene.sUrl is an RP1 action document. A resourceReference such as glb/tiles/a.glb is resolved from the parent of that file's folder (a file in /res/action/ reads models from /res/). metadata.json contributes its LOD0 glb, in the metadata file's own folder. Textures named by PLAYKO_EXTERNAL_WLE_MATERIAL are files in that same folder; they are packed into the GLB before the host draws it. pos, rot, and scale are parented as written. bYUp converts that Y-up tree into this host's Z-up world. Set bYUp false to keep the numbers as stored.",
+
+   "Container": "sceneloader",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "sceneloader.wasm?v=2",
+         "sHash": ""
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "1C2430",
+      "Camera": {
+         "Position": [-80, -14, 18],
+         "Rotation": [0, 0, 0, 1]
+      },
+      "Ambient": {
+         "fBrightness": 0.35,
+         "fColor": "FFFFFF"
+      },
+      "Directional": {
+         "fBrightness": 0.9,
+         "fColor": "FFF4E0",
+         "Rotation": [0, 0.4226, 0, 0.9063]
+      }
+   },
+   "Data": {
+      "Scene": {
+         "sUrl": "https://cdn.rp1.com/res/action/scAtrium02h.json",
+         "bYUp": true
+      }
+   }
+}

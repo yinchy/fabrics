@@ -1,0 +1,322 @@
+{
+  "header": {
+    "type": "DATA"
+  },
+  "body": {
+    "blueprint": {
+      "blueprintType": "physical",
+      "objectBounds": [
+        0,
+        0,
+        0
+      ],
+      "maxBounds": [
+        51.974998474121094,
+        23.000539779663086,
+        89.75829315185547
+      ],
+      "children": [
+        {
+          "blueprintType": "physical",
+          "objectBounds": [
+            51.974998474121094,
+            23.000539779663086,
+            89.75829315185547
+          ],
+          "maxBounds": [
+            51.974998474121094,
+            23.000539779663086,
+            89.75829315185547
+          ],
+          "resourceReference": "glb/tiles/atriumG.metadata.json"
+        },
+        {
+          "blueprintType": "physical",
+          "resourceName": "action/inAtrium.json",
+          "resourceReference": "action://interior",
+          "objectBounds": [
+            100,
+            100,
+            100
+          ],
+          "maxBounds": [
+            100,
+            100,
+            100
+          ]
+        },
+        {
+          "blueprintType": "physical",
+          "resourceName": "action/meetroomlight.json",
+          "resourceReference": "action://pointlight",
+          "pos": [
+            0,
+            20,
+            35
+          ]
+        },
+        {
+          "blueprintType": "physical",
+          "resourceName": "pivot",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "objectBounds": [
+            100,
+            100,
+            100
+          ],
+          "maxBounds": [
+            100,
+            100,
+            100
+          ],
+          "children": [
+            {
+              "blueprintType": "physical",
+              "resourceName": "action/roLighthouse.json",
+              "resourceReference": "action://rotator",
+              "objectBounds": [
+                100,
+                100,
+                100
+              ],
+              "maxBounds": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "blueprintType": "physical",
+              "resourceName": "action/meetroomlightRED.json",
+              "resourceReference": "action://pointlight",
+              "pos": [
+                25,
+                20,
+                0
+              ],
+              "objectBounds": [
+                100,
+                100,
+                100
+              ],
+              "maxBounds": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "blueprintType": "physical",
+              "resourceName": "action/meetroomlightBLUE.json",
+              "resourceReference": "action://pointlight",
+              "pos": [
+                -25,
+                20,
+                0
+              ],
+              "objectBounds": [
+                100,
+                100,
+                100
+              ],
+              "maxBounds": [
+                100,
+                100,
+                100
+              ]
+            }
+          ]
+        },
+        {
+          "blueprintType": "physical",
+          "resourceName": "stageRoot",
+          "pos": [
+            0,
+            0,
+            -10
+          ],
+          "objectBounds": [
+            80,
+            80,
+            80
+          ],
+          "maxBounds": [
+            80,
+            80,
+            80
+          ],
+          "children": [
+            {
+              "blueprintType": "physical",
+              "resourceName": "action/signlight.json",
+              "resourceReference": "action://pointlight",
+              "pos": [
+                0,
+                10,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "blueprintType": "physical",
+          "resourceName": "billboardRoot",
+          "pos": [
+            2,
+            0,
+            78
+          ],
+          "rot": [
+            0,
+            0.30901693742377667,
+            0,
+            0.9510565347997088
+          ],
+          "scale": [
+            3,
+            3,
+            3
+          ],
+          "objectBounds": [
+            10,
+            10,
+            10
+          ],
+          "children": [
+            {
+              "blueprintType": "physical",
+              "resourceReference": "glb/tiles/billboard01c.metadata.json",
+              "pos": [
+                -2.5,
+                0,
+                0
+              ],
+              "objectBounds": [
+                5,
+                5,
+                5
+              ],
+              "rot": [
+                0,
+                0.3826834323650898,
+                0,
+                0.9238795325112867
+              ]
+            },
+            {
+              "blueprintType": "physical",
+              "resourceReference": "glb/tiles/billboard02a.metadata.json",
+              "pos": [
+                2.5,
+                0,
+                0
+              ],
+              "objectBounds": [
+                5,
+                5,
+                5
+              ],
+              "rot": [
+                0,
+                -0.3826834323650898,
+                0,
+                0.9238795325112867
+              ]
+            }
+          ]
+        },
+        {
+          "blueprintType": "physical",
+          "resourceName": "action/cldWelcomeWall.json",
+          "resourceReference": "action://collider",
+          "pos": [
+            -7,
+            2,
+            71
+          ],
+          "scale": [
+            0.4,
+            2,
+            3.3
+          ],
+          "objectBounds": [
+            10,
+            10,
+            10
+          ],
+          "maxBounds": [
+            10,
+            10,
+            10
+          ]
+        },
+        {
+          "blueprintType": "physical",
+          "resourceName": "action/cldWelcomeWall.json",
+          "resourceReference": "action://collider",
+          "pos": [
+            -6.2,
+            2,
+            75.5
+          ],
+          "scale": [
+            0.4,
+            2,
+            3.5
+          ],
+          "objectBounds": [
+            10,
+            10,
+            10
+          ],
+          "maxBounds": [
+            10,
+            10,
+            10
+          ],
+          "rot": [
+            0,
+            0.3826834323650898,
+            0,
+            0.9238795325112867
+          ]
+        },
+        {
+          "blueprintType": "physical",
+          "resourceName": "action/cldWelcomeWall.json",
+          "resourceReference": "action://collider",
+          "pos": [
+            -6.2,
+            2,
+            75.5
+          ],
+          "scale": [
+            0.4,
+            2,
+            3.5
+          ],
+          "objectBounds": [
+            10,
+            10,
+            10
+          ],
+          "maxBounds": [
+            10,
+            10,
+            10
+          ],
+          "rot": [
+            0,
+            0.3826834323650898,
+            0,
+            0.9238795325112867
+          ]
+        }
+      ]
+    }
+  }
+}
