@@ -1,0 +1,39 @@
+{
+   "asset": {
+      "version": "1.0"
+   },
+   "geometricError": 70,
+   "root": {
+      "boundingVolume": {
+         "box": [0, 0, 0, 7.0955, 0, 0, 0, 3.1405, 0, 0, 0, 5.0375]
+      },
+      "geometricError": 1,
+      "refine": "REPLACE",
+      "content": {
+         "uri": "https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/main/1.0/TilesetWithDiscreteLOD/dragon_low.b3dm"
+      },
+      "children": [
+         {
+            "boundingVolume": {
+               "box": [0, 0, 0, 7.0955, 0, 0, 0, 3.1405, 0, 0, 0, 5.0375]
+            },
+            "geometricError": 0.1,
+            "refine": "REPLACE",
+            "content": {
+               "uri": "https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/main/1.0/TilesetWithDiscreteLOD/dragon_medium.b3dm"
+            },
+            "children": [
+               {
+                  "boundingVolume": {
+                     "box": [0, 0, 0, 7.0955, 0, 0, 0, 3.1405, 0, 0, 0, 5.0375]
+                  },
+                  "geometricError": 0,
+                  "content": {
+                     "uri": "https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/main/1.0/TilesetWithDiscreteLOD/dragon_high.b3dm"
+                  }
+               }
+            ]
+         }
+      ]
+   }
+}

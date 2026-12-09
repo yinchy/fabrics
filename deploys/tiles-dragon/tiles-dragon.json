@@ -1,0 +1,47 @@
+{
+   "Container": "tiles-dragon",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "map.wasm"
+      }
+   ],
+   "Primary": {
+      "Ambient": {
+         "fBrightness": 0.45,
+         "fColor": "0xFFFFFF"
+      },
+      "Directional": {
+         "fBrightness": 0.8,
+         "fColor": "0xFFF4E0",
+         "Rotation": [0, 0.259, 0, 0.966]
+      }
+   },
+   "Data": {
+      "Camera": {
+         "Position": [-22, 0, 4],
+         "Rotation": [0, 0, 0, 1]
+      },
+      "Scene": {
+         "Head": { "Self": "R-1" },
+         "Name": "Dragon LOD",
+         "aChildren": [
+            {
+               "Head": { "Self": "P-?" },
+               "Name": "Cesium Dragon",
+               "Resource": {
+                  "sReference": "tileset.json"
+               },
+               "Transform": {
+                  "Position": [0, 0, 0],
+                  "Rotation": [0, 0, 0, 1],
+                  "Scale": [1, 1, 1]
+               },
+               "Bound": {
+                  "Max": [16, 8, 12]
+               }
+            }
+         ]
+      }
+   }
+}
