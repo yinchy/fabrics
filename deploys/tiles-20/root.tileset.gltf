@@ -1,0 +1,56 @@
+{
+   "asset": { "version": "2.1" },
+   "extensionsUsed": ["3DTILES_tileset"],
+   "extensionsRequired": ["3DTILES_tileset"],
+   "extensions": { "3DTILES_tileset": { "geometricError": 300 } },
+   "scene": 0,
+   "scenes": [{ "nodes": [0] }],
+   "shapes": [
+      { "type": "sphere", "sphere": { "radius": 30 } },
+      { "type": "sphere", "sphere": { "radius": 6 } },
+      { "type": "sphere", "sphere": { "radius": 3 } }
+   ],
+   "files": [
+      { "uri": "base.glb", "mimeType": "model/gltf-binary" },
+      { "uri": "west.glb", "mimeType": "model/gltf-binary" },
+      { "uri": "west-top.glb", "mimeType": "model/gltf-binary" },
+      { "uri": "east.tileset.gltf", "mimeType": "model/gltf+json" }
+   ],
+   "externalAssets": [
+      { "file": 0 },
+      { "file": 1 },
+      { "file": 2 },
+      { "file": 3 }
+   ],
+   "nodes": [
+      {
+         "name": "Level 1: ground",
+         "boundingVolume": { "shape": 0 },
+         "externalAsset": 0,
+         "children": [1, 2],
+         "extensions": { "3DTILES_tileset": { "geometricError": 150, "refine": "ADD" } }
+      },
+      {
+         "name": "Level 2 west: in-document children",
+         "translation": [0, 0, 12],
+         "boundingVolume": { "shape": 1, "translation": [0, 2, 0] },
+         "externalAsset": 1,
+         "children": [3],
+         "extensions": { "3DTILES_tileset": { "geometricError": 8 } }
+      },
+      {
+         "name": "Level 2 east: external tileset (east.tileset.gltf)",
+         "translation": [0, 0, -12],
+         "boundingVolume": { "shape": 1, "translation": [0, 2, 0] },
+         "externalAsset": 3,
+         "extensions": { "3DTILES_tileset": { "geometricError": 8 } }
+      },
+      {
+         "name": "Level 3 west",
+         "translation": [0, 4, 0],
+         "boundingVolume": { "shape": 2, "translation": [0, 1, 0] },
+         "externalAsset": 2,
+         "extensions": { "3DTILES_tileset": { "geometricError": 0 } }
+      }
+   ]
+}

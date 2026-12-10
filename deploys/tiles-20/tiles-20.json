@@ -1,0 +1,41 @@
+{
+   "Container": "tiles-20",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "map.wasm"
+      }
+   ],
+   "Primary": {
+      "Ambient": {
+         "fBrightness": 0.5,
+         "fColor": "0xFFFFFF"
+      },
+      "Camera": {
+         "Position": [-50, 0, 13],
+         "Rotation": [0, 0.1305, 0, 0.9914]
+      }
+   },
+   "Data": {
+      "Camera": {
+         "Position": [-50, 0, 13],
+         "Rotation": [0, 0.1305, 0, 0.9914]
+      },
+      "Scene": {
+         "Head": { "Self": "R-1" },
+         "Name": "3D Tiles 2.0 external nesting",
+         "aChildren": [
+            {
+               "Head": { "Self": "P-?" },
+               "Name": "Tileset",
+               "Resource": { "sReference": "root.tileset.gltf" },
+               "Transform": {
+                  "Position": [0, 0, 0],
+                  "Rotation": [0, 0, 0, 1],
+                  "Scale": [1, 1, 1]
+               }
+            }
+         ]
+      }
+   }
+}

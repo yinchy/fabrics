@@ -1,0 +1,36 @@
+{
+   "asset": { "version": "2.1" },
+   "extensionsUsed": ["3DTILES_tileset"],
+   "extensionsRequired": ["3DTILES_tileset"],
+   "extensions": { "3DTILES_tileset": { "geometricError": 100 } },
+   "scene": 0,
+   "scenes": [{ "nodes": [0] }],
+   "shapes": [
+      { "type": "sphere", "sphere": { "radius": 6 } },
+      { "type": "sphere", "sphere": { "radius": 3 } }
+   ],
+   "files": [
+      { "uri": "east-base.glb", "mimeType": "model/gltf-binary" },
+      { "uri": "top.tileset.gltf", "mimeType": "model/gltf+json" }
+   ],
+   "externalAssets": [
+      { "file": 0 },
+      { "file": 1 }
+   ],
+   "nodes": [
+      {
+         "name": "Level 2 east root",
+         "boundingVolume": { "shape": 0, "translation": [0, 2, 0] },
+         "externalAsset": 0,
+         "children": [1],
+         "extensions": { "3DTILES_tileset": { "geometricError": 4, "refine": "ADD" } }
+      },
+      {
+         "name": "Level 3 east: external tileset (top.tileset.gltf)",
+         "translation": [0, 4, 0],
+         "boundingVolume": { "shape": 1, "translation": [0, 1, 0] },
+         "externalAsset": 1,
+         "extensions": { "3DTILES_tileset": { "geometricError": 2 } }
+      }
+   ]
+}

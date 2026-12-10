@@ -1,0 +1,25 @@
+{
+   "asset": { "version": "2.1" },
+   "extensionsUsed": ["3DTILES_tileset"],
+   "extensionsRequired": ["3DTILES_tileset"],
+   "extensions": { "3DTILES_tileset": { "geometricError": 20 } },
+   "scene": 0,
+   "scenes": [{ "nodes": [0] }],
+   "shapes": [
+      { "type": "sphere", "sphere": { "radius": 3 } }
+   ],
+   "files": [
+      { "uri": "top.glb", "mimeType": "model/gltf-binary" }
+   ],
+   "externalAssets": [
+      { "file": 0 }
+   ],
+   "nodes": [
+      {
+         "name": "Level 3 east root",
+         "boundingVolume": { "shape": 0, "translation": [0, 1, 0] },
+         "externalAsset": 0,
+         "extensions": { "3DTILES_tileset": { "geometricError": 0, "refine": "ADD" } }
+      }
+   ]
+}
