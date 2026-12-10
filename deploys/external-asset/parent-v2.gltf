@@ -1,0 +1,15 @@
+{
+   "asset": { "version": "2.1" },
+   "scene": 0,
+   "scenes": [ { "nodes": [ 0, 1 ] } ],
+   "nodes": [
+      { "name": "child", "externalAsset": 0 },
+      { "name": "child-offset", "externalAsset": 0, "translation": [ 1, 0, 0 ] }
+   ],
+   "files": [
+      { "uri": "child-v2.glb", "mimeType": "model/gltf-binary" }
+   ],
+   "externalAssets": [
+      { "file": 0 }
+   ]
+}
