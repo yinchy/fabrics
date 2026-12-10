@@ -1,0 +1,41 @@
+{
+   "Container": "external-asset",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "map.wasm"
+      }
+   ],
+   "Primary": {
+      "Ambient": {
+         "fBrightness": 0.4,
+         "fColor": "0xFFFFFF"
+      },
+      "Camera": {
+         "Position": [-4, 0, 1.5],
+         "Rotation": [0, 0, 0, 1]
+      }
+   },
+   "Data": {
+      "Camera": {
+         "Position": [-4, 0, 1.5],
+         "Rotation": [0, 0, 0, 1]
+      },
+      "Scene": {
+         "Head": { "Self": "R-1" },
+         "Name": "External asset",
+         "aChildren": [
+            {
+               "Head": { "Self": "P-?" },
+               "Name": "Parent",
+               "Resource": { "sReference": "parent.gltf" },
+               "Transform": {
+                  "Position": [0, 0, 0],
+                  "Rotation": [0, 0, 0, 1],
+                  "Scale": [1, 1, 1]
+               }
+            }
+         ]
+      }
+   }
+}
