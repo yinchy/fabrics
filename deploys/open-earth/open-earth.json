@@ -1,0 +1,63 @@
+{
+   "Container": "open-earth",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "open_earth.wasm?v=4",
+         "sHash": ""
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "9EC4E8",
+      "Camera": {
+         "Position": [-883, 0, 469],
+         "Rotation": [0, 0.2419, 0, 0.9703]
+      },
+      "Ambient": {
+         "fBrightness": 0.6,
+         "fColor": "E8EEF4"
+      },
+      "Directional": {
+         "fBrightness": 1.3,
+         "fColor": "FFF4E0",
+         "Rotation": [0.25, 0.15, 0.05, 0.955]
+      }
+   },
+   "Data": {
+      "Camera": {
+         "Position": [-883, 0, 469]
+      },
+      "View": {
+         "sPlace": "Matterhorn"
+      },
+      "Imagery": {
+         "sLayer": "esri"
+      },
+      "Terrain": {
+         "dExaggeration": 1
+      },
+      "Buildings": {
+         "bShow": true,
+         "nMax": 18
+      },
+      "Detail": {
+         "sLevel": "Medium",
+         "nMaxTiles": 260
+      },
+      "Search": {
+         "sQuery": ""
+      },
+      "Photoreal": {
+         "sMode": "google",
+         "sKey": ""
+      },
+      "Panel": {
+         "Transform": {
+            "Position": [-325, 250, 241]
+         },
+         "Bound": {
+            "Max": [180, 240, 0]
+         }
+      }
+   }
+}
