@@ -1,15 +1,15 @@
 #![allow(non_snake_case)]
 
-// The fabric module. The host owns the camera, so the page's navigation is
-// turned around: each place, zoom, turn or pan moves and scales a "world" node
-// under the starting camera, so the view range lands at the camera distance and
-// the view heading points along the camera's look (+X). Tiles are picked for
-// the eye that implies, fetched, built into GLBs and swapped in once the new
-// set has loaded.
+// The fabric module. The host owns the camera. WASD, the wheel and the look
+// drag move that camera; each tick the guest reads it and picks imagery and
+// buildings for the eye it implies, fetching what is new and dropping what has
+// left the view. A place, zoom or turn still moves the world under the camera.
+// The starting camera pose only frames the first view.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
+use sneeze::abi::{kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_GET, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_GET, kSNEEZE_ABI_TYPE_VIEWPORT};
 use sneeze::*;
 
 use crate::dem::{self, Grid};
@@ -336,6 +336,9 @@ struct EARTH
    detail: usize,
    buildings: bool,
    camera: V3,
+   // The live camera, in Earth-centred metres, once the host has reported it.
+   cam_eye: Option<V3>,
+   cam_fwd: Option<V3>,
    max_tiles: usize,
    max_buildings: usize,
 
@@ -519,6 +522,31 @@ fn Fmt_Distance (m: f64) -> String
    else { format! ("{m:.0} m") }
 }
 
+fn viewport_read (fabric: u64, method: u16, out: &mut [u8]) -> bool
+{
+   let mut pkt = Vec::with_capacity (24);
+
+   pkt.extend_from_slice (&kSNEEZE_ABI_TYPE_VIEWPORT.to_le_bytes ());
+   pkt.extend_from_slice (&method.to_le_bytes ());
+   pkt.extend_from_slice (&0u32.to_le_bytes ());
+   pkt.extend_from_slice (&fabric.to_le_bytes ());
+   pkt.extend_from_slice (&(out.as_ptr () as u32 as i32).to_le_bytes ());
+   pkt.extend_from_slice (&(out.len () as i32).to_le_bytes ());
+
+   let n = (pkt.len () - 8) as u32;
+   pkt[4..8].copy_from_slice (&n.to_le_bytes ());
+
+   unsafe { Call (pkt.as_ptr () as i32, pkt.len () as i32) == out.len () as i64 }
+}
+
+// The host's camera quaternion takes +X to the look direction.
+fn quat_x (q: [f64; 4]) -> V3
+{
+   let (x, y, z, w) = (q[0], q[1], q[2], q[3]);
+
+   [1.0 - 2.0 * (y * y + z * z), 2.0 * (w * z + x * y), 2.0 * (x * z - w * y)]
+}
+
 impl EARTH
 {
    fn current (&self) -> &GEN
@@ -582,8 +610,9 @@ impl EARTH
    fn recompute (&mut self)
    {
       let gen = self.current ().id;
-      let eye = self.eye ();
-      let lod = Lod { eye, k: K_PIXELS, threshold: DETAIL[self.detail].1, exag: EXAG[self.current ().exag], forward: Some (self.forward ()) };
+      let eye = self.cam_eye.unwrap_or_else (|| self.eye ());
+      let forward = self.cam_fwd.or_else (|| Some (self.forward ()));
+      let lod = Lod { eye, k: K_PIXELS, threshold: DETAIL[self.detail].1, exag: EXAG[self.current ().exag], forward };
       let picks = tiles::select_within (&lod, self.max_tiles);
       let (near, far): (Vec<&tiles::Pick>, Vec<&tiles::Pick>) = picks.iter ().partition (|p| p.z >= BLD_Z);
       let mut want: Vec<KEY> = near.iter ().map (|p| (gen, false, p.z, p.x, p.y)).collect ();
@@ -595,6 +624,11 @@ impl EARTH
 
       want.extend (far.iter ().map (|p| (gen, false, p.z, p.x, p.y)));
 
+      if want.len () == self.want_set.len () && want.iter ().all (|k| self.want_set.contains (k))
+      {
+         return;
+      }
+
       for k in &want
       {
          let t = self.tiles.entry (*k).or_insert (TILE { img_z: UNSET, state: STATE::Want, node: None, shown: false, used: 0 });
@@ -604,8 +638,14 @@ impl EARTH
       self.want_set = want.iter ().copied ().collect ();
       self.want = want;
       self.net.drop_queued ();
-      self.settle_from = self.tick;
-      self.settled = false;
+
+      // A flight that keeps changing the set still unloads: the clock started
+      // on the first change is left running, so a pause is not required.
+      if self.settled
+      {
+         self.settle_from = self.tick;
+         self.settled = false;
+      }
    }
 
    fn try_tile (&mut self, pHost: &HOST, key: KEY, bBuild: bool) -> bool
@@ -1114,10 +1154,82 @@ impl EARTH
       }
    }
 
+   // The host camera, in the same metres as the world node. None until the
+   // viewport has a basis.
+   fn camera_live (fabric: u64) -> Option<([f64; 3], [f64; 4])>
+   {
+      let mut pos = [0u8; 24];
+      let mut rot = [0u8; 32];
+
+      if !viewport_read (fabric, kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_GET, &mut pos)
+         || !viewport_read (fabric, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_GET, &mut rot)
+      {
+         return None;
+      }
+
+      let f64s = |b: &[u8]| -> f64 { f64::from_le_bytes (b.try_into ().unwrap ()) };
+
+      Some ((
+         [f64s (&pos[0..8]), f64s (&pos[8..16]), f64s (&pos[16..24])],
+         [f64s (&rot[0..8]), f64s (&rot[8..16]), f64s (&rot[16..24]), f64s (&rot[24..32])],
+      ))
+   }
+
+   // Where the live camera is, in Earth-centred metres, and the direction it
+   // looks. The world node is scaled, rotated and shifted so the fabric view
+   // sits under the starting camera; this undoes that.
+   fn note_camera (&mut self)
+   {
+      let Some ((pos, rot)) = Self::camera_live (self.fabric) else { return };
+      let s = self.scale ();
+
+      if s < 1e-9
+      {
+         return;
+      }
+
+      let g = self.current ();
+      let a = self.turn_angle ();
+      let (sa, ca) = a.sin_cos ();
+      let f = g.frame.llh (self.view.lat, self.view.lon, self.focus_h);
+      let (x, y, z) = (pos[0] / s, pos[1] / s, pos[2] / s);
+      let local = [f[0] + ca * x + sa * y, f[1] - sa * x + ca * y, f[2] + z];
+      let eye = g.frame.ecef (local);
+      let look = quat_x (rot);
+      let mut fwd = g.frame.ecef_dir ([ca * look[0] + sa * look[1], -sa * look[0] + ca * look[1], look[2]]);
+      let fl = geo::len (fwd);
+
+      if fl < 1e-9
+      {
+         return;
+      }
+
+      fwd = [fwd[0] / fl, fwd[1] / fl, fwd[2] / fl];
+
+      let moved = match (self.cam_eye, self.cam_fwd)
+      {
+         (Some (e), Some (d)) =>
+         {
+            let alt = local[2].abs ().max (50.0);
+
+            geo::dist (e, eye) > alt * 0.12 || geo::dot (d, fwd) < 0.978
+         }
+         _ => true,
+      };
+
+      if moved
+      {
+         self.cam_eye = Some (eye);
+         self.cam_fwd = Some (fwd);
+         self.dirty = true;
+      }
+   }
+
    fn step (&mut self, pHost: &HOST)
    {
       self.tick += 1;
       self.update_search (pHost);
+      self.note_camera ();
 
       if self.dirty
       {
@@ -1265,10 +1377,6 @@ impl EARTH
          0x45 => self.turn (pHost, 22.5),                                     // E
          0x3D | 0x2B => self.zoom (pHost, 0.6),                               // = +
          0x2D | 0x5F => self.zoom (pHost, 1.0 / 0.6),                         // - _
-         0x49 => self.pan (pHost, 1.0, 0.0),                                  // I
-         0x4B => self.pan (pHost, -1.0, 0.0),                                 // K
-         0x4A => self.pan (pHost, 0.0, -1.0),                                 // J
-         0x4C => self.pan (pHost, 0.0, 1.0),                                  // L
          0x4E => { self.view.heading = 0.0; self.redo (pHost, false); }      // N
          _ => {}
       }
@@ -1464,6 +1572,8 @@ impl INSTANCE for OPEN_EARTH
          detail: start.detail,
          buildings: start.buildings,
          camera: start.camera,
+         cam_eye: None,
+         cam_fwd: None,
          max_tiles: start.max_tiles,
          max_buildings: start.max_buildings,
          dirty: true,
@@ -1495,7 +1605,7 @@ impl INSTANCE for OPEN_EARTH
       earth.new_gen (pHost, true);
 
       pHost.Console ().Info (&format! (
-         "open earth: {} ({:.5}, {:.5}) range {:.0} m, {} imagery, keys 1-0 places, M imagery, B buildings, T terrain, G detail, Q/E turn, +/- zoom, I/J/K/L move, N north, H panel",
+         "open earth: {} ({:.5}, {:.5}) range {:.0} m, {} imagery, WASD moves and reloads imagery, keys 1-0 places, M imagery, B buildings, T terrain, G detail, Q/E turn, +/- zoom, N north, H panel",
          earth.view.label, earth.view.lat / DEG, earth.view.lon / DEG, earth.view.range, LAYERS[earth.layer].name
       ));
 
