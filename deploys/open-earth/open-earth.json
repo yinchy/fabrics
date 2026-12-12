@@ -3,7 +3,7 @@
    "Services": {},
    "Modules": [
       {
-         "sUrl": "open_earth.wasm?v=5",
+         "sUrl": "open_earth.wasm?v=7",
          "sHash": ""
       }
    ],

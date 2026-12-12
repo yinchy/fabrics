@@ -27,6 +27,9 @@ const NET_CAP: usize = 40 << 20;
 const GRID_CAP: usize = 80;
 const SPARE_NODES: usize = 120;
 const SETTLE_TICKS: u64 = 240;
+// Ticks a new tile's parent stays up after the new tile's node exists, so the
+// mesh can appear before the ground it replaces is dropped.
+const COVER_TICKS: u64 = 15;
 const RETRY_TICKS: u64 = 80;
 const PANEL_TICKS: u64 = 20;
 // Pixels per radian for a 1000 px tall view.
@@ -293,6 +296,7 @@ struct TILE
    node: Option<NODE>,
    shown: bool,
    used: u64,
+   ready: u64,
 }
 
 enum IMAGE
@@ -631,7 +635,7 @@ impl EARTH
 
       for k in &want
       {
-         let t = self.tiles.entry (*k).or_insert (TILE { img_z: UNSET, state: STATE::Want, node: None, shown: false, used: 0 });
+         let t = self.tiles.entry (*k).or_insert (TILE { img_z: UNSET, state: STATE::Want, node: None, shown: false, used: 0, ready: 0 });
          t.used = self.tick;
       }
 
@@ -727,7 +731,7 @@ impl EARTH
 
       let built = terrain::build (&frame, z, x, y, &grid, exag, img, &bytes);
       tile.node = Open_Model (pHost, world, &format! ("Terrain {z}/{x}/{y}"), built.center, [built.width, built.width, built.top], &built.glb);
-      tile.state = if tile.node.is_some () { STATE::Ready } else { STATE::Failed (tick) };
+      tile.state = if tile.node.is_some () { tile.ready = tick; STATE::Ready } else { STATE::Failed (tick) };
       true
    }
 
@@ -804,6 +808,73 @@ impl EARTH
          }
       }
 
+      // A selected tile that is not ready yet keeps whatever is already drawn
+      // over that ground: the coarser tile under it (zooming in) and the finer
+      // tiles it is about to replace (zooming out). The new tile stays hidden
+      // while that cover is up, so a half-loaded mesh does not paint over it.
+      let mut hold: HashSet<KEY> = HashSet::new ();
+      let mut suppress: HashSet<KEY> = HashSet::new ();
+      let built: Vec<KEY> = self.tiles.iter ()
+         .filter (|(k, t)| !k.1 && t.node.is_some ())
+         .map (|(k, _)| *k)
+         .collect ();
+
+      for &k in &self.want
+      {
+         if k.1
+         {
+            continue;
+         }
+
+         let established = self.tiles.get (&k).map_or (false, |t| t.node.is_some () && self.tick >= t.ready + COVER_TICKS);
+
+         if established
+         {
+            continue;
+         }
+
+         let (gen, _, z, x, y) = k;
+         let mut covered = false;
+         let mut zz = z;
+         let mut xx = x;
+         let mut yy = y;
+
+         while zz > 0
+         {
+            zz -= 1;
+            xx >>= 1;
+            yy >>= 1;
+            let pk = (gen, false, zz, xx, yy);
+
+            if self.tiles.get (&pk).map_or (false, |t| t.node.is_some ())
+            {
+               hold.insert (pk);
+               covered = true;
+            }
+         }
+
+         for &d in &built
+         {
+            if d.0 != gen || d.2 <= z
+            {
+               continue;
+            }
+
+            let s = d.2 - z;
+
+            if d.3 >> s == x && d.4 >> s == y
+            {
+               hold.insert (d);
+               covered = true;
+            }
+         }
+
+         if covered
+         {
+            suppress.insert (k);
+         }
+      }
+
       let photo = self.photo_on && self.photo_node.is_some ();
       let near: HashSet<u32> = self.gens.iter ()
          .filter (|g| geo::angle (g.frame.lat, g.frame.lon, self.view.lat, self.view.lon) < 2.0 * DEG)
@@ -814,8 +885,8 @@ impl EARTH
       {
          let Some (node) = t.node else { continue };
          let desired = self.want_set.contains (key);
-         let show = if photo || (key.1 && !self.buildings) || !near.contains (&key.0) { false }
-            else if desired { true }
+         let show = if photo || (key.1 && !self.buildings) || !near.contains (&key.0) || suppress.contains (key) { false }
+            else if desired || hold.contains (key) { true }
             else if self.settled { false }
             else { t.shown };
 
