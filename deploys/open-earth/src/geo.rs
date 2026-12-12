@@ -132,6 +132,25 @@ impl Frame
    // Where the Earth's centre lands in this frame.
    pub fn centre (&self) -> V3 { self.local ([0.0; 3]) }
 
+   // The eye and the direction it looks, for a place whose focus is
+   // (lat, lon, h). The primary camera offset is turned by the place heading
+   // and stretched to `range`, then added in this frame. Heading is degrees
+   // clockwise from north. The offset's own direction is the framing: the
+   // camera sits on that ray and looks back at the focus.
+   pub fn place_eye (&self, lat: f64, lon: f64, h: f64, heading_deg: f64, range: f64, camera: V3) -> (V3, V3)
+   {
+      let reach = len (camera).max (1e-9);
+      let span = range.max (1.0) / reach;
+      let (sa, ca) = ((heading_deg - 90.0) * DEG).sin_cos ();
+      let f = self.llh (lat, lon, h);
+      let c = [camera[0] * span, camera[1] * span, camera[2] * span];
+      let eye = self.ecef ([f[0] + ca * c[0] + sa * c[1], f[1] - sa * c[0] + ca * c[1], f[2] + c[2]]);
+      let d = [-camera[0] / reach, -camera[1] / reach, -camera[2] / reach];
+      let fwd = self.ecef_dir ([ca * d[0] + sa * d[1], -sa * d[0] + ca * d[1], d[2]]);
+
+      (eye, fwd)
+   }
+
    // (x, y, z, w) rotating Earth-centred axes into this frame.
    pub fn quaternion (&self) -> [f64; 4]
    {
@@ -186,6 +205,20 @@ mod tests
       assert! (len (o) < 1e-6);
       assert! (n[1] > 100.0 && n[0].abs () < 1e-6);
       assert! ((up[2] - 100.0).abs () < 1e-6);
+   }
+
+   #[test]
+   fn place_eye_sits_at_the_range_and_looks_at_the_focus ()
+   {
+      let f = Frame::new (51.5007 * DEG, -0.1246 * DEG);
+      let (eye, fwd) = f.place_eye (51.5007 * DEG, -0.1246 * DEG, 0.0, 35.0, 2600.0, [-883.0, 0.0, 469.0]);
+      let focus = f.ecef ([0.0; 3]);
+      let to_focus = sub (focus, eye);
+      let reach = len (to_focus);
+
+      assert! ((reach - 2600.0).abs () < 1.0);
+      assert! (dot (to_focus, fwd) / (reach * len (fwd)) > 0.999);
+      assert! (f.local (eye)[2] > 1000.0);
    }
 
    #[test]

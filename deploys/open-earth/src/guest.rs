@@ -4,13 +4,15 @@
 // drag move that camera; each tick the guest reads it and picks imagery and
 // buildings for the eye it implies, fetching what is new and dropping what has
 // left the view. The world stays in true metres, Earth-centred, so a parent
-// body's surface and this mesh are the same size. A place, zoom or turn only
-// changes what is loaded.
+// body's surface and this mesh are the same size. A place in the fabric URL
+// moves the camera there, plus the primary camera offset. Without that
+// parameter the camera is left alone, so a nested fabric does not grab it.
+// A place key, zoom or turn only changes what is loaded.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
-use sneeze::abi::{kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_GET, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_GET, kSNEEZE_ABI_TYPE_VIEWPORT};
+use sneeze::abi::{kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_GET, kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_SET, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_GET, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_SET, kSNEEZE_ABI_TYPE_VIEWPORT};
 use sneeze::*;
 
 use crate::dem::{self, Grid};
@@ -345,6 +347,10 @@ struct EARTH
    // The live camera, in Earth-centred metres, once the host has reported it.
    cam_eye: Option<V3>,
    cam_fwd: Option<V3>,
+   // Set when the URL named a place. Live reads are ignored until the host
+   // reports this position, so the opening camera near the origin cannot
+   // pull the view back inside the Earth.
+   posed: Option<V3>,
    max_tiles: usize,
    max_buildings: usize,
 
@@ -545,12 +551,43 @@ fn viewport_read (fabric: u64, method: u16, out: &mut [u8]) -> bool
    unsafe { Call (pkt.as_ptr () as i32, pkt.len () as i32) == out.len () as i64 }
 }
 
+fn viewport_write (fabric: u64, method: u16, values: &[f64]) -> bool
+{
+   let mut pkt = Vec::with_capacity (8 + 8 + values.len () * 8);
+
+   pkt.extend_from_slice (&kSNEEZE_ABI_TYPE_VIEWPORT.to_le_bytes ());
+   pkt.extend_from_slice (&method.to_le_bytes ());
+   pkt.extend_from_slice (&0u32.to_le_bytes ());
+   pkt.extend_from_slice (&fabric.to_le_bytes ());
+
+   for v in values
+   {
+      pkt.extend_from_slice (&v.to_le_bytes ());
+   }
+
+   let n = (pkt.len () - 8) as u32;
+   pkt[4..8].copy_from_slice (&n.to_le_bytes ());
+
+   unsafe { Call (pkt.as_ptr () as i32, pkt.len () as i32) == 1 }
+}
+
 // The host's camera quaternion takes +X to the look direction.
 fn quat_x (q: [f64; 4]) -> V3
 {
    let (x, y, z, w) = (q[0], q[1], q[2], q[3]);
 
    [1.0 - 2.0 * (y * y + z * z), 2.0 * (w * z + x * y), 2.0 * (x * z - w * y)]
+}
+
+// The host's inverse: a quaternion whose +X image is this direction.
+fn quat_from_forward (f: V3) -> [f64; 4]
+{
+   let l = geo::len (f);
+   let (x, y, z) = if l > 1e-9 { (f[0] / l, f[1] / l, f[2] / l) } else { (1.0, 0.0, 0.0) };
+   let (qy, qz, w) = (-z, y, 1.0 + x);
+   let n = (qy * qy + qz * qz + w * w).sqrt ();
+
+   if n < 1e-8 { [0.0, 0.0, 1.0, 0.0] } else { [0.0, qy / n, qz / n, w / n] }
 }
 
 impl EARTH
@@ -1220,6 +1257,17 @@ impl EARTH
    fn note_camera (&mut self)
    {
       let Some ((pos, rot)) = Self::camera_live (self.fabric) else { return };
+
+      if let Some (want) = self.posed
+      {
+         if geo::dist (pos, want) > 5.0
+         {
+            return;
+         }
+
+         self.posed = None;
+      }
+
       let eye = pos;
       let mut fwd = quat_x (rot);
       let fl = geo::len (fwd);
@@ -1598,6 +1646,7 @@ impl INSTANCE for OPEN_EARTH
          buildings: start.buildings,
          cam_eye: None,
          cam_fwd: None,
+         posed: None,
          max_tiles: start.max_tiles,
          max_buildings: start.max_buildings,
          dirty: true,
@@ -1627,6 +1676,20 @@ impl INSTANCE for OPEN_EARTH
       }
 
       earth.new_gen (pHost, true);
+
+      if start.place_url
+      {
+         let (eye, fwd) = earth.current ().frame.place_eye (earth.view.lat, earth.view.lon, 0.0, earth.view.heading, earth.view.range, start.camera);
+         let q = quat_from_forward (fwd);
+
+         if viewport_write (earth.fabric, kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_SET, &eye)
+            && viewport_write (earth.fabric, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_SET, &q)
+         {
+            earth.cam_eye = Some (eye);
+            earth.cam_fwd = Some (fwd);
+            earth.posed = Some (eye);
+         }
+      }
 
       pHost.Console ().Info (&format! (
          "open earth: {} ({:.5}, {:.5}) range {:.0} m, {} imagery, WASD moves and reloads imagery, keys 1-0 places, M imagery, B buildings, T terrain, G detail, Q/E turn, +/- zoom, N north, H panel",

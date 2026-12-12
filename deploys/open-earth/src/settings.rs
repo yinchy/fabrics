@@ -153,6 +153,9 @@ pub struct Start
    pub max_buildings: usize,
    // Where the host camera starts, in fabric metres; it frames the view.
    pub camera: [f64; 3],
+   // True only when the fabric URL itself carried a place. A nested fabric
+   // has none, and must not move the host camera.
+   pub place_url: bool,
 }
 
 pub const DEFAULT_CAMERA: [f64; 3] = [-883.0, 0.0, 469.0];
@@ -233,7 +236,13 @@ pub fn start (get: impl Fn (&str) -> Option<String>, href: &str) -> Start
       if let Some (v) = view_of (&nums, &view) { view = v; }
    }
 
-   if let Some (i) = url ("place").and_then (|s| place_named (&s)) { view = View::of (&PLACES[i]); }
+   let mut place_url = false;
+
+   if let Some (i) = url ("place").and_then (|s| place_named (&s))
+   {
+      view = View::of (&PLACES[i]);
+      place_url = true;
+   }
    if let Some (v) = url ("lat_lon").and_then (|s| view_of (&query::numbers (&s), &view)) { view = v; }
    if let Some (v) = url ("view").or_else (|| query::hash (href)).and_then (|s| view_of (&query::numbers (&s), &view)) { view = v; }
    if let Some (r) = num (url ("range")) { view.range = r; }
@@ -268,7 +277,7 @@ pub fn start (get: impl Fn (&str) -> Option<String>, href: &str) -> Start
       if n.len () == 3 && (n[0] != 0.0 || n[1] != 0.0 || n[2] != 0.0) { camera = [n[0], n[1], n[2]]; }
    }
 
-   Start { view, layer, exag, detail, buildings, search, photo, max_tiles, max_buildings, camera }
+   Start { view, layer, exag, detail, buildings, search, photo, max_tiles, max_buildings, camera, place_url }
 }
 
 // The page's search result framing: the first Photon feature's position, with
@@ -354,6 +363,7 @@ mod tests
       assert_eq! (s.view.label, "London");
       assert_eq! ((s.layer, s.exag, s.detail, s.buildings), (0, 0, 1, true));
       assert_eq! (s.camera, DEFAULT_CAMERA);
+      assert! (!s.place_url);
    }
 
    #[test]
@@ -372,15 +382,18 @@ mod tests
       assert_eq! (s.view.label, "Matterhorn");
       assert_eq! ((s.layer, s.exag), (2, 2));
       assert_eq! (s.camera, [-10.0, 0.0, 5.0]);
+      assert! (!s.place_url);
 
       let s = start (get, &format! ("{BASE}?place=dubai&layer=map&buildings=0&q=Big%20Ben"));
       assert_eq! (s.view.label, "Dubai");
+      assert! (s.place_url);
       assert_eq! (s.layer, 3);
       assert! (!s.buildings);
       assert_eq! (s.search.as_deref (), Some ("Big Ben"));
 
       let s = start (get, &format! ("{BASE}#40.7,-74.0,1500,90,60"));
       assert! ((s.view.lat / DEG - 40.7).abs () < 1e-9 && s.view.range == 1500.0 && s.view.heading == 90.0);
+      assert! (!s.place_url);
    }
 
    #[test]
