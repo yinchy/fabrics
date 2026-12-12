@@ -28,9 +28,10 @@ const NET_CAP: usize = 40 << 20;
 const GRID_CAP: usize = 80;
 const SPARE_NODES: usize = 120;
 const SETTLE_TICKS: u64 = 240;
-// Ticks a new tile's parent stays up after the new tile's node exists, so the
-// mesh can appear before the ground it replaces is dropped.
-const COVER_TICKS: u64 = 15;
+// Ticks a drawn tile stays up after the tile that replaces it is shown. A
+// hidden tile is scale 0, and the host does not upload those, so the
+// replacement has to be on screen before the old one can go.
+const COVER_TICKS: u64 = 30;
 const RETRY_TICKS: u64 = 80;
 const PANEL_TICKS: u64 = 20;
 // Pixels per radian for a 1000 px tall view.
@@ -298,6 +299,7 @@ struct TILE
    shown: bool,
    used: u64,
    ready: u64,
+   shown_at: u64,
 }
 
 enum IMAGE
@@ -617,7 +619,7 @@ impl EARTH
 
       for k in &want
       {
-         let t = self.tiles.entry (*k).or_insert (TILE { img_z: UNSET, state: STATE::Want, node: None, shown: false, used: 0, ready: 0 });
+         let t = self.tiles.entry (*k).or_insert (TILE { img_z: UNSET, state: STATE::Want, node: None, shown: false, used: 0, ready: 0, shown_at: 0 });
          t.used = self.tick;
       }
 
@@ -790,12 +792,10 @@ impl EARTH
          }
       }
 
-      // A selected tile that is not ready yet keeps whatever is already drawn
-      // over that ground: the coarser tile under it (zooming in) and the finer
-      // tiles it is about to replace (zooming out). The new tile stays hidden
-      // while that cover is up, so a half-loaded mesh does not paint over it.
+      // A selected tile keeps the tiles already drawn over that ground until
+      // it has itself been shown for COVER_TICKS. Showing it (scale 1) is what
+      // makes the host upload the mesh; the old tile fills the hole until then.
       let mut hold: HashSet<KEY> = HashSet::new ();
-      let mut suppress: HashSet<KEY> = HashSet::new ();
       let built: Vec<KEY> = self.tiles.iter ()
          .filter (|(k, t)| !k.1 && t.node.is_some ())
          .map (|(k, _)| *k)
@@ -808,15 +808,14 @@ impl EARTH
             continue;
          }
 
-         let established = self.tiles.get (&k).map_or (false, |t| t.node.is_some () && self.tick >= t.ready + COVER_TICKS);
+         let on_screen = self.tiles.get (&k).map_or (false, |t| t.shown_at != 0 && self.tick >= t.shown_at + COVER_TICKS);
 
-         if established
+         if on_screen
          {
             continue;
          }
 
          let (gen, _, z, x, y) = k;
-         let mut covered = false;
          let mut zz = z;
          let mut xx = x;
          let mut yy = y;
@@ -831,7 +830,6 @@ impl EARTH
             if self.tiles.get (&pk).map_or (false, |t| t.node.is_some ())
             {
                hold.insert (pk);
-               covered = true;
             }
          }
 
@@ -847,13 +845,7 @@ impl EARTH
             if d.3 >> s == x && d.4 >> s == y
             {
                hold.insert (d);
-               covered = true;
             }
-         }
-
-         if covered
-         {
-            suppress.insert (k);
          }
       }
 
@@ -867,10 +859,20 @@ impl EARTH
       {
          let Some (node) = t.node else { continue };
          let desired = self.want_set.contains (key);
-         let show = if photo || (key.1 && !self.buildings) || !near.contains (&key.0) || suppress.contains (key) { false }
+         let show = if photo || (key.1 && !self.buildings) || !near.contains (&key.0) { false }
             else if desired || hold.contains (key) { true }
             else if self.settled { false }
             else { t.shown };
+
+         if show && t.shown_at == 0
+         {
+            t.shown_at = self.tick;
+         }
+
+         if !show
+         {
+            t.shown_at = 0;
+         }
 
          if show != t.shown
          {
