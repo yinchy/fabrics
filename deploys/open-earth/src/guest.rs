@@ -3,8 +3,9 @@
 // The fabric module. The host owns the camera. WASD, the wheel and the look
 // drag move that camera; each tick the guest reads it and picks imagery and
 // buildings for the eye it implies, fetching what is new and dropping what has
-// left the view. A place, zoom or turn still moves the world under the camera.
-// The starting camera pose only frames the first view.
+// left the view. The world stays in true metres, Earth-centred, so a parent
+// body's surface and this mesh are the same size. A place, zoom or turn only
+// changes what is loaded.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
@@ -339,7 +340,6 @@ struct EARTH
    exag: usize,
    detail: usize,
    buildings: bool,
-   camera: V3,
    // The live camera, in Earth-centred metres, once the host has reported it.
    cam_eye: Option<V3>,
    cam_fwd: Option<V3>,
@@ -558,16 +558,6 @@ impl EARTH
       self.gens.last ().expect ("a generation is always open")
    }
 
-   fn scale (&self) -> f64
-   {
-      geo::len (self.camera) / self.view.range
-   }
-
-   fn turn_angle (&self) -> f64
-   {
-      (self.view.heading - 90.0) * DEG
-   }
-
    fn new_gen (&mut self, pHost: &HOST, bReframe: bool)
    {
       let frame = match self.gens.last ()
@@ -589,26 +579,18 @@ impl EARTH
       self.panel_dirty = true;
    }
 
-   // The eye the start camera implies, Earth-centred.
+   // The view place, Earth-centred, until the live camera is read.
    fn eye (&self) -> V3
    {
       let g = self.current ();
-      let s = self.scale ();
-      let (sa, ca) = self.turn_angle ().sin_cos ();
-      let f = g.frame.llh (self.view.lat, self.view.lon, self.focus_h);
-      let c = self.camera.map (|v| v / s);
 
-      g.frame.ecef ([f[0] + ca * c[0] + sa * c[1], f[1] - sa * c[0] + ca * c[1], f[2] + c[2]])
+      g.frame.ecef (g.frame.llh (self.view.lat, self.view.lon, self.focus_h))
    }
 
-   // The start camera looks at the fabric origin, which is the focus.
+   // Looking down on the view place, in Earth-centred metres.
    fn forward (&self) -> V3
    {
-      let l = geo::len (self.camera).max (1e-9);
-      let c = self.camera.map (|v| -v / l);
-      let (sa, ca) = self.turn_angle ().sin_cos ();
-
-      self.current ().frame.ecef_dir ([ca * c[0] + sa * c[1], -sa * c[0] + ca * c[1], c[2]])
+      self.current ().frame.ecef_dir ([0.0, 0.0, -1.0])
    }
 
    fn recompute (&mut self)
@@ -958,50 +940,35 @@ impl EARTH
 
    fn place_worlds (&mut self)
    {
-      let key = [self.view.lat, self.view.lon, self.view.range, self.view.heading, self.focus_h];
-
-      if self.applied == Some (key)
+      if self.applied.is_none ()
       {
-         return;
-      }
+         self.applied = Some ([0.0; 5]);
 
-      self.applied = Some (key);
+         for g in &self.gens
+         {
+            // q takes Earth-centred axes into this frame. The node rotation
+            // takes the frame's local vertices out to Earth-centred metres.
+            let o = g.frame.ecef ([0.0, 0.0, 0.0]);
+            let q = g.frame.quaternion ();
 
-      let s = self.scale ();
-      let a = self.turn_angle ();
-      let (sa, ca) = a.sin_cos ();
-
-      for g in &self.gens
-      {
-         let f = g.frame.llh (self.view.lat, self.view.lon, self.focus_h);
-         g.world.Position (-s * (ca * f[0] - sa * f[1]), -s * (sa * f[0] + ca * f[1]), -s * f[2]);
-         g.world.Rotation (0.0, 0.0, (a * 0.5).sin (), (a * 0.5).cos ());
-         g.world.Scale_Axes (s, s, s);
+            g.world.Position (o[0], o[1], o[2]);
+            g.world.Rotation (-q[0], -q[1], -q[2], q[3]);
+            g.world.Scale_Axes (1.0, 1.0, 1.0);
+         }
       }
 
       self.place_photo ();
    }
 
-   // The photo node sits under the root, so it carries the current world's
-   // transform times the Earth-centred placement inside that world's frame:
-   // the Earth's centre where it lies below the frame origin, rotated into it.
+   // Photoreal tiles are already Earth-centred. The root sits on the parent
+   // origin, which for a body is that body's centre.
    fn place_photo (&self)
    {
       let Some (node) = self.photo_node else { return };
-      let g = self.current ();
-      let s = self.scale ();
-      let a = self.turn_angle ();
-      let (sa, ca) = a.sin_cos ();
-      let (sz, cz) = (a * 0.5).sin_cos ();
-      let f = g.frame.llh (self.view.lat, self.view.lon, self.focus_h);
-      let c = g.frame.centre ();
-      let q = g.frame.quaternion ();
-      let p = [c[0] - f[0], c[1] - f[1], c[2] - f[2]];
 
-      node.Position (s * (ca * p[0] - sa * p[1]), s * (sa * p[0] + ca * p[1]), s * p[2]);
-      // (0, 0, sz, cz) * q
-      node.Rotation (cz * q[0] - sz * q[1], cz * q[1] + sz * q[0], cz * q[2] + sz * q[3], cz * q[3] - sz * q[2]);
-      node.Scale_Axes (s, s, s);
+      node.Position (0.0, 0.0, 0.0);
+      node.Rotation (0.0, 0.0, 0.0, 1.0);
+      node.Scale_Axes (1.0, 1.0, 1.0);
    }
 
    fn update_globe (&mut self, pHost: &HOST)
@@ -1246,28 +1213,13 @@ impl EARTH
       ))
    }
 
-   // Where the live camera is, in Earth-centred metres, and the direction it
-   // looks. The world node is scaled, rotated and shifted so the fabric view
-   // sits under the starting camera; this undoes that.
+   // The live camera is already in world metres. The world node is not scaled
+   // or shifted, so this position is the eye.
    fn note_camera (&mut self)
    {
       let Some ((pos, rot)) = Self::camera_live (self.fabric) else { return };
-      let s = self.scale ();
-
-      if s < 1e-9
-      {
-         return;
-      }
-
-      let g = self.current ();
-      let a = self.turn_angle ();
-      let (sa, ca) = a.sin_cos ();
-      let f = g.frame.llh (self.view.lat, self.view.lon, self.focus_h);
-      let (x, y, z) = (pos[0] / s, pos[1] / s, pos[2] / s);
-      let local = [f[0] + ca * x + sa * y, f[1] - sa * x + ca * y, f[2] + z];
-      let eye = g.frame.ecef (local);
-      let look = quat_x (rot);
-      let mut fwd = g.frame.ecef_dir ([ca * look[0] + sa * look[1], -sa * look[0] + ca * look[1], look[2]]);
+      let eye = pos;
+      let mut fwd = quat_x (rot);
       let fl = geo::len (fwd);
 
       if fl < 1e-9
@@ -1281,7 +1233,7 @@ impl EARTH
       {
          (Some (e), Some (d)) =>
          {
-            let alt = local[2].abs ().max (50.0);
+            let alt = (geo::len (eye) - geo::R).abs ().max (50.0);
 
             geo::dist (e, eye) > alt * 0.12 || geo::dot (d, fwd) < 0.978
          }
@@ -1642,7 +1594,6 @@ impl INSTANCE for OPEN_EARTH
          exag: start.exag,
          detail: start.detail,
          buildings: start.buildings,
-         camera: start.camera,
          cam_eye: None,
          cam_fwd: None,
          max_tiles: start.max_tiles,
