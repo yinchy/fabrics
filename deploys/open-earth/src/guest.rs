@@ -344,6 +344,7 @@ struct EARTH
    exag: usize,
    detail: usize,
    buildings: bool,
+   lit: bool,
    // The live camera, in Earth-centred metres, once the host has reported it.
    cam_eye: Option<V3>,
    cam_fwd: Option<V3>,
@@ -679,6 +680,7 @@ impl EARTH
       let Some (g) = self.gens.iter ().find (|g| g.id == gen) else { return false };
       let (frame, world, layer, exag) = (g.frame, g.world, g.layer, EXAG[g.exag]);
       let tick = self.tick;
+      let lit = self.lit;
       let Some (tile) = self.tiles.get_mut (&key) else { return false };
 
       if bld
@@ -750,7 +752,7 @@ impl EARTH
          }
       };
 
-      let built = terrain::build (&frame, z, x, y, &grid, exag, img, &bytes);
+      let built = terrain::build (&frame, z, x, y, &grid, exag, img, &bytes, lit);
       tile.node = Open_Model (pHost, world, &format! ("Terrain {z}/{x}/{y}"), built.center, [built.width, built.width, built.top], &built.glb);
       tile.state = if tile.node.is_some () { tile.ready = tick; STATE::Ready } else { STATE::Failed (tick) };
       true
@@ -1041,7 +1043,7 @@ impl EARTH
             {
                match settings::ion_tileset (&String::from_utf8_lossy (&b))
                {
-                  Some (u) => { self.photo_url = Some (u); self.photo_status = "Cesium ion granted access; streaming Google tiles.".into (); }
+                  Some (u) => { self.photo_url = Some (settings::with_lit (u, self.lit)); self.photo_status = "Cesium ion granted access; streaming Google tiles.".into (); }
                   None => self.photo_status = "Cesium ion answered without a tileset. Check the token has asset 2275207.".into (),
                }
                self.ion = None;
@@ -1644,6 +1646,7 @@ impl INSTANCE for OPEN_EARTH
          exag: start.exag,
          detail: start.detail,
          buildings: start.buildings,
+         lit: start.lit,
          cam_eye: None,
          cam_fwd: None,
          posed: None,
@@ -1662,7 +1665,7 @@ impl INSTANCE for OPEN_EARTH
          message: String::new (),
          search: None,
          photo_on: start.photo.is_some (),
-         photo_url: match &start.photo { Some ((Photo::Google, k)) => Some (settings::google_url (k)), _ => None },
+         photo_url: match &start.photo { Some ((Photo::Google, k)) => Some (settings::with_lit (settings::google_url (k), start.lit)), _ => None },
          ion: match &start.photo { Some ((Photo::Ion, k)) => Some (settings::ion_url (k)), _ => None },
          photo: start.photo,
          photo_status,

@@ -3,7 +3,7 @@
    "Services": {},
    "Modules": [
       {
-         "sUrl": "open_earth.wasm?v=10",
+         "sUrl": "open_earth.wasm?v=11",
          "sHash": ""
       }
    ],
@@ -46,6 +46,9 @@
       },
       "Search": {
          "sQuery": ""
+      },
+      "Tiles": {
+         "bLit": false
       },
       "Photoreal": {
          "sMode": "google",

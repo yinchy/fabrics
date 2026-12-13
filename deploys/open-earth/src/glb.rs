@@ -84,7 +84,7 @@ impl Mesh
 
 // One textured primitive: a terrain tile with its imagery. The image bytes
 // (JPEG or PNG) are stored as they arrived.
-pub fn textured (pos: &[[f32; 3]], nrm: &[[f32; 3]], uv: &[[f32; 2]], idx: &[u32], image: &[u8]) -> Vec<u8>
+pub fn textured (pos: &[[f32; 3]], nrm: &[[f32; 3]], uv: &[[f32; 2]], idx: &[u32], image: &[u8], b_lit: bool) -> Vec<u8>
 {
    let mut g = Gltf::default ();
    let a_pos = g.vec3 (pos, true);
@@ -97,16 +97,25 @@ pub fn textured (pos: &[[f32; 3]], nrm: &[[f32; 3]], uv: &[[f32; 2]], idx: &[u32
    let primitive = format! (
       "{{\"attributes\":{{\"POSITION\":{a_pos},\"NORMAL\":{a_nrm},\"TEXCOORD_0\":{a_uv}}},\"indices\":{a_idx},\"material\":0}}"
    );
-   // Unlit like the page's MeshBasicMaterial: imagery already carries its shading.
-   let material = "{\"doubleSided\":true,\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},\"metallicFactor\":0,\"roughnessFactor\":1},\
-                   \"extensions\":{\"KHR_materials_unlit\":{}}}";
+   // Unlit like the page's MeshBasicMaterial when b_lit is false: imagery
+   // already carries its shading. Lit leaves the normals to the scene lights.
+   let material = if b_lit
+   {
+      "{\"doubleSided\":true,\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},\"metallicFactor\":0,\"roughnessFactor\":1}}"
+   }
+   else
+   {
+      "{\"doubleSided\":true,\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},\"metallicFactor\":0,\"roughnessFactor\":1},\
+                   \"extensions\":{\"KHR_materials_unlit\":{}}}"
+   };
+   let extensions = if b_lit { "" } else { ",\"extensionsUsed\":[\"KHR_materials_unlit\"]" };
    let images = format! (
       ",\"images\":[{{\"bufferView\":{v_img},\"mimeType\":\"{mime}\"}}],\
        \"samplers\":[{{\"magFilter\":9729,\"minFilter\":9987,\"wrapS\":33071,\"wrapT\":33071}}],\
        \"textures\":[{{\"sampler\":0,\"source\":0}}]"
    );
 
-   g.finish (&primitive, material, &images, ",\"extensionsUsed\":[\"KHR_materials_unlit\"]")
+   g.finish (&primitive, material, &images, extensions)
 }
 
 #[derive(Default)]
@@ -260,7 +269,7 @@ mod tests
       let nrm = [[0.0, 0.0, 1.0]; 3];
       let uv = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
       let jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
-      let glb = textured (&pos, &nrm, &uv, &[0, 1, 2], &jpeg);
+      let glb = textured (&pos, &nrm, &uv, &[0, 1, 2], &jpeg, false);
 
       assert_eq! (glb.len () % 4, 0);
       assert_eq! (u32::from_le_bytes (glb[8..12].try_into ().unwrap ()) as usize, glb.len ());
@@ -269,5 +278,9 @@ mod tests
       assert_eq! (j["images"][0]["mimeType"], "image/jpeg");
       assert_eq! (j["accessors"].as_array ().unwrap ().len (), 4);
       assert_eq! (j["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"], 2);
+      assert! (j["extensionsUsed"].as_array ().unwrap ().iter ().any (|v| v == "KHR_materials_unlit"));
+
+      let lit = json_of (&textured (&pos, &nrm, &uv, &[0, 1, 2], &jpeg, true));
+      assert! (lit.get ("extensionsUsed").is_none ());
    }
 }

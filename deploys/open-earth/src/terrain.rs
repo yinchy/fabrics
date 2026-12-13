@@ -15,7 +15,7 @@ pub struct Built
    pub top: f64,
 }
 
-pub fn build (frame: &Frame, z: u32, x: u32, y: u32, dem: &Grid, exag: f64, img: (u32, u32, u32), image: &[u8]) -> Built
+pub fn build (frame: &Frame, z: u32, x: u32, y: u32, dem: &Grid, exag: f64, img: (u32, u32, u32), image: &[u8], b_lit: bool) -> Built
 {
    let n_grid: usize = if z < 3 { 48 } else if z < 8 { 32 } else { 24 };
    let w = n_grid + 1;
@@ -98,7 +98,7 @@ pub fn build (frame: &Frame, z: u32, x: u32, y: u32, dem: &Grid, exag: f64, img:
       }
    }
 
-   Built { center, glb: glb::textured (&pos, &nrm, &uv, &idx, image), width, top }
+   Built { center, glb: glb::textured (&pos, &nrm, &uv, &idx, image, b_lit), width, top }
 }
 
 #[cfg(test)]
@@ -113,7 +113,7 @@ mod tests
       let frame = Frame::new (0.9, 0.0);
       let grid = dem::Grid { z: 10, x: 512, y: 340, size: 2, elev: vec![10.0, 20.0, 30.0, 40.0] };
       let jpeg = [0xFF, 0xD8, 0xFF, 0xE0];
-      let built = build (&frame, 12, 2049, 1361, &grid, 1.0, (11, 1024, 680), &jpeg);
+      let built = build (&frame, 12, 2049, 1361, &grid, 1.0, (11, 1024, 680), &jpeg, false);
       let j = glb::json_of (&built.glb);
       let count = j["accessors"][0]["count"].as_u64 ().unwrap ();
 

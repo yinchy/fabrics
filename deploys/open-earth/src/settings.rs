@@ -68,6 +68,20 @@ pub fn google_url (key: &str) -> String
    format! ("https://tile.googleapis.com/v1/3dtiles/root.json?key={key}")
 }
 
+// Marks a tileset URL so the host shades its tiles. The host strips the
+// parameter before the request, and copies it onto each child tile.
+pub fn with_lit (url: String, lit: bool) -> String
+{
+   if !lit || url.contains ("sneeze_lit=")
+   {
+      url
+   }
+   else
+   {
+      format! ("{url}{}sneeze_lit=1", if url.contains ('?') { '&' } else { '?' })
+   }
+}
+
 pub struct Place
 {
    pub name: &'static str,
@@ -156,6 +170,8 @@ pub struct Start
    // True only when the fabric URL itself carried a place. A nested fabric
    // has none, and must not move the host camera.
    pub place_url: bool,
+   // Tiles.bLit. False leaves imagery and photoreal tiles unlit.
+   pub lit: bool,
 }
 
 pub const DEFAULT_CAMERA: [f64; 3] = [-883.0, 0.0, 469.0];
@@ -267,6 +283,7 @@ pub fn start (get: impl Fn (&str) -> Option<String>, href: &str) -> Start
          }
       };
 
+   let lit = data ("Tiles.bLit").and_then (|s| flag (&s)).unwrap_or (false);
    let max_tiles = num (data ("Detail.nMaxTiles")).map_or (260, |v| v.clamp (16.0, 600.0) as usize);
    let max_buildings = num (data ("Buildings.nMax")).map_or (18, |v| v.clamp (0.0, 48.0) as usize);
    let mut camera = DEFAULT_CAMERA;
@@ -277,7 +294,7 @@ pub fn start (get: impl Fn (&str) -> Option<String>, href: &str) -> Start
       if n.len () == 3 && (n[0] != 0.0 || n[1] != 0.0 || n[2] != 0.0) { camera = [n[0], n[1], n[2]]; }
    }
 
-   Start { view, layer, exag, detail, buildings, search, photo, max_tiles, max_buildings, camera, place_url }
+   Start { view, layer, exag, detail, buildings, search, photo, max_tiles, max_buildings, camera, place_url, lit }
 }
 
 // The page's search result framing: the first Photon feature's position, with
@@ -364,6 +381,9 @@ mod tests
       assert_eq! ((s.layer, s.exag, s.detail, s.buildings), (0, 0, 1, true));
       assert_eq! (s.camera, DEFAULT_CAMERA);
       assert! (!s.place_url);
+      assert! (!s.lit);
+      assert_eq! (with_lit (google_url ("K"), false), google_url ("K"));
+      assert_eq! (with_lit (google_url ("K"), true), format! ("{}&sneeze_lit=1", google_url ("K")));
    }
 
    #[test]
@@ -375,6 +395,7 @@ mod tests
          "Imagery.sLayer" => Some ("\"s2\"".to_string ()),
          "Terrain.dExaggeration" => Some ("2".to_string ()),
          "Camera.Position" => Some ("[-10, 0, 5]".to_string ()),
+         "Tiles.bLit" => Some ("true".to_string ()),
          _ => None,
       };
 
@@ -383,6 +404,7 @@ mod tests
       assert_eq! ((s.layer, s.exag), (2, 2));
       assert_eq! (s.camera, [-10.0, 0.0, 5.0]);
       assert! (!s.place_url);
+      assert! (s.lit);
 
       let s = start (get, &format! ("{BASE}?place=dubai&layer=map&buildings=0&q=Big%20Ben"));
       assert_eq! (s.view.label, "Dubai");
