@@ -89,7 +89,7 @@
 #define PANEL_RASTER_H      0         // 0 = engine automatic (512 css px tall)
 #define PANEL_DENSITY       2
 #define PANEL_SCALE_MODE    1         // bound times node scale, in metres
-#define PANEL_BILLBOARD     0         // face the eye, world up
+#define PANEL_BILLBOARD     1         // face the camera, camera up (same as the labels)
 #define LABEL_W_M           50.0      // billboard width, metres at scale 1
 #define LABEL_H_M           16.0
 #define LABEL_ABOVE_M       12.0      // extra metres above the icon

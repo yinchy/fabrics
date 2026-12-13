@@ -45,7 +45,7 @@
             "nHeight": 0,
             "bDensity": 2,
             "bScale": 1,
-            "bBillboard": 0
+            "bBillboard": 1
          }
       },
       "Label": {
