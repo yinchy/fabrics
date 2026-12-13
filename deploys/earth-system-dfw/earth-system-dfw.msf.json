@@ -1,0 +1,304 @@
+{
+   "Container": "earth-system-dfw",
+   "Services": [],
+   "Modules": [
+      {
+         "sUrl": "wasm/map.wasm",
+         "sHash": "sha256-a7b9b03a6bf7e88a3cd3dd65fff6dae263f7c8ad61864dbd6aedcadfbcf66718"
+      }
+   ],
+   "Primary": {
+      "Ambient": {
+         "fBrightness": 0.05
+      }
+   },
+   "Data": {
+      "Scene": {
+         "Head": {
+            "Self": "C-18"
+         },
+         "Name": "Earth System DFW",
+         "Type": {
+            "bType": 11
+         },
+         "Transform": {
+            "Rotation": [
+               1.838521606872413e-08,
+               9.0269285817154e-07,
+               0.7821621267289729,
+               0.623074961389073
+            ]
+         },
+         "Bound": {
+            "Max": [
+               384400000,
+               384400000,
+               384400000
+            ]
+         },
+         "Properties": {
+            "fMass": 5.972167981508606e+24,
+            "fColor": "0x4488FF"
+         },
+         "aChildren": [
+            {
+               "Head": {
+                  "Self": "P-100"
+               },
+               "Name": "Artemis Logo",
+               "Type": {
+                  "bType": 0,
+                  "bSubtype": 255
+               },
+               "Resource": {
+                  "sReference": "artemis-logo.msf.json"
+               },
+               "Transform": {
+                  "Position": [
+                     -112589102.7,
+                     -313836056.5,
+                     386712158.1
+                  ],
+                  "Rotation": [
+                     0.03865989,
+                     0.12429358,
+                     0.87768069,
+                     -0.46123001
+                  ],
+                  "Scale": [
+                     200000000,
+                     200000000,
+                     200000000
+                  ]
+               },
+               "aChildren": []
+            },
+            {
+               "Head": {
+                  "Self": "C-22"
+               },
+               "Name": "Earth",
+               "Type": {
+                  "bType": 12
+               },
+               "Transform": {
+                  "Rotation": [
+                     -0.14362967821247724,
+                     -0.1436296782124772,
+                     -0.6923658827069544,
+                     0.6923658827069545
+                  ]
+               },
+               "Bound": {
+                  "Max": [
+                     6471000,
+                     6471000,
+                     6471000
+                  ]
+               },
+               "Properties": {
+                  "fMass": 5.972189887017193e+24,
+                  "fColor": "0x4488FF"
+               },
+               "aChildren": [
+                  {
+                     "Head": {
+                        "Self": "C-23"
+                     },
+                     "Name": "Earth Surface",
+                     "Type": {
+                        "bType": 17
+                     },
+                     "Resource": {
+                        "sReference0": "/res/texture/celestial/earth.jpg"
+                     },
+                     "Orbit": {
+                        "dA": 3.3186912127896577,
+                        "tmPeriod": 5514502
+                     },
+                     "Bound": {
+                        "Max": [
+                           6378137,
+                           6378137,
+                           6356752
+                        ]
+                     },
+                     "aChildren": [
+                        {
+                           "Head": {
+                              "Self": "P-?"
+                           },
+                           "Type": {
+                              "bType": 0,
+                              "bSubtype": 255
+                           },
+                           "Name": "OpenEarth",
+                           "Resource": {
+                              "sReference": "/fabric/oe/open-earth.json"
+                           },
+                           "Transform": {
+                              "Position": [
+                                 0,
+                                 0,
+                                 0
+                              ],
+                              "Rotation": [
+                                 0,
+                                 0,
+                                 0,
+                                 1
+                              ],
+                              "Scale": [
+                                 1,
+                                 1,
+                                 1
+                              ]
+                           },
+                           "Bound": {
+                              "Max": [
+                                 6371000,
+                                 6371000,
+                                 6371000
+                              ]
+                           }
+                        },
+                        {
+                           "Head": {
+                              "Self": "P-?"
+                           },
+                           "Type": {
+                              "bType": 0,
+                              "bSubtype": 255
+                           },
+                           "Name": "DFW",
+                           "Resource": {
+                              "sReference": "https://cdn.rp1.com/fabric/atc/DFW_ADSBfi.json"
+                           },
+                           "Transform": {
+                              "Position": [
+                                 -656855.9050904255,
+                                 -5320444.833580839,
+                                 3444463.277245165
+                              ],
+                              "Rotation": [
+                                 0.4770477291872201,
+                                 -0.029336513095592327,
+                                 -0.053915448678345655,
+                                 0.8767314055459183
+                              ],
+                              "Scale": [
+                                 1,
+                                 1,
+                                 1
+                              ]
+                           },
+                           "Bound": {
+                              "Max": [
+                                 20000,
+                                 20000,
+                                 20000
+                              ]
+                           }
+                        }
+                     ]
+                  }
+               ]
+            },
+            {
+               "Head": {
+                  "Self": "C-19"
+               },
+               "Name": "Moon System",
+               "Type": {
+                  "bType": 125
+               },
+               "Transform": {
+                  "Rotation": [
+                     -0.0019799178977763475,
+                     -0.045671175610949764,
+                     -0.5933648024645768,
+                     -0.8036345157094769
+                  ]
+               },
+               "Orbit": {
+                  "dA": 381874524.8499887,
+                  "dB": 381112388.4330942,
+                  "tmOrigin": 62077687,
+                  "tmPeriod": 152365639
+               },
+               "Bound": {
+                  "Max": [
+                     1737400,
+                     1737400,
+                     1737400
+                  ]
+               },
+               "Properties": {
+                  "fMass": 7.345788926286699e+22,
+                  "fColor": "0xAAAAAA"
+               },
+               "aChildren": [
+                  {
+                     "Head": {
+                        "Self": "C-20"
+                     },
+                     "Name": "Moon",
+                     "Type": {
+                        "bType": 13
+                     },
+                     "Transform": {
+                        "Position": [
+                           0,
+                           0,
+                           1.6725650288911153e-10
+                        ],
+                        "Rotation": [
+                           -1.7711092822831622e-05,
+                           -0.00018770056045309513,
+                           0.9999999813938623,
+                           4.0830037495634195e-05
+                        ]
+                     },
+                     "Bound": {
+                        "Max": [
+                           1738400,
+                           1738400,
+                           1738400
+                        ]
+                     },
+                     "Properties": {
+                        "fMass": 7.345788926286699e+22,
+                        "fColor": "0xAAAAAA"
+                     },
+                     "aChildren": [
+                        {
+                           "Head": {
+                              "Self": "C-21"
+                           },
+                           "Name": "Moon Surface",
+                           "Type": {
+                              "bType": 17
+                           },
+                           "Resource": {
+                              "sReference": "/res/texture/celestial/moon.jpg"
+                           },
+                           "Orbit": {
+                              "dA": 0.668832858644503,
+                              "tmPeriod": 151077861
+                           },
+                           "Bound": {
+                              "Max": [
+                                 1737400,
+                                 1737400,
+                                 1737400
+                              ]
+                           }
+                        }
+                     ]
+                  }
+               ]
+            }
+         ]
+      }
+   }
+}
