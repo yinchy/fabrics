@@ -10,6 +10,16 @@
    "Primary": {
       "Ambient": {
          "fBrightness": 0.05
+      },
+      "Directional": {
+         "fBrightness": 1.3,
+         "fColor": "FFF4E0",
+         "Rotation": [
+            0.25,
+            0.15,
+            0.05,
+            0.955
+         ]
       }
    },
    "Data": {
@@ -134,7 +144,7 @@
                            },
                            "Name": "OpenEarth",
                            "Resource": {
-                              "sReference": "../open-earth/open-earth-lit.json"
+                              "sReference": "/fabric/oe/open-earth-lit.json"
                            },
                            "Transform": {
                               "Position": [

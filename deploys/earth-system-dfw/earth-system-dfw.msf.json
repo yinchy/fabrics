@@ -9,7 +9,7 @@
    ],
    "Primary": {
       "Ambient": {
-         "fBrightness": 0.05
+         "fBrightness": 0.67
       }
    },
    "Data": {
@@ -172,7 +172,7 @@
                            },
                            "Name": "DFW",
                            "Resource": {
-                              "sReference": "https://cdn.rp1.com/fabric/atc/DFW_ADSBfi.json"
+                              "sReference": "https://cdn.rp1.com/fabric/atc/liveATC.json?lat_lon=[32.896944,-97.038056]&<lat_lon>&name=DFW&<radius>"
                            },
                            "Transform": {
                               "Position": [
