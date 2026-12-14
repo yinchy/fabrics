@@ -1,0 +1,47 @@
+{
+   "comment": "RP1 action loader. Data.Scene.sUrl is an action document such as scStartZone.json. resourceReference paths resolve from the parent of that file's folder. metadata.json contributes its LOD0 glb. action://scene is loaded and parented. action://pointlight becomes a light (timeofday stays on). action://showtext becomes a panel. action://rotator and action://motor spin when rotSpeed is set. Every other action:// word is left as a transform when it has children, and a warning is written. bYUp converts the Y-up tree into this host's Z-up world.",
+   "Container": "actionloader",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "actionloader.wasm?v=3",
+         "sHash": ""
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "1C2430",
+      "Camera": {
+         "Position": [
+            12,
+            -48,
+            16
+         ],
+         "Rotation": [
+            0,
+            0,
+            0,
+            1
+         ]
+      },
+      "Ambient": {
+         "fBrightness": 0.1,
+         "fColor": "FFFFFF"
+      },
+      "Directional": {
+         "fBrightness": 0.8,
+         "fColor": "FFF4E0",
+         "Rotation": [
+            0,
+            0.4226,
+            0,
+            0.9063
+         ]
+      }
+   },
+   "Data": {
+      "Scene": {
+         "sUrl": "https://cdn.rp1.com/res/action/scStartZone.json",
+         "bYUp": true
+      }
+   }
+}
