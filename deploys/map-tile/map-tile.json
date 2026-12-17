@@ -3,7 +3,7 @@
    "Services": {},
    "Modules": [
       {
-         "sUrl": "map_tile.wasm?v=10",
+         "sUrl": "map_tile.wasm?v=11",
          "sHash": ""
       }
    ],

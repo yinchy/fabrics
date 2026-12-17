@@ -13,7 +13,6 @@ const MIN_CELL_M: f64 = 5.0;
 const MAX_ERROR_M: f64 = 0.3;
 const MAX_LEVEL: u32 = 8;
 const BUCKETS: usize = 24;
-const WIRE_HALF_M: f64 = 0.2;
 const WIRE_LIFT_M: f64 = 0.4;
 
 /// Metres on a side for the finest ground patch. A missing, non-positive, or
@@ -347,12 +346,18 @@ impl Tin
       }
    }
 
-   /// Every unique triangle edge as a thin flat ribbon just above the surface.
+   /// Every unique triangle edge as a line just above the surface.
    pub fn wire (&self) -> Mesh
    {
-      let mut mesh = Mesh::default ();
+      let mut mesh = Mesh::line ();
       let prim = mesh.prim ([20, 23, 26]);
+      let up = [0.0, 0.0, 1.0];
       let mut seen = std::collections::HashSet::new ();
+
+      for v in &self.v
+      {
+         prim.vert ([v[0], v[1], v[2] + WIRE_LIFT_M], up);
+      }
 
       for t in &self.t
       {
@@ -364,18 +369,10 @@ impl Tin
 
             let (pa, pb) = (self.v[a as usize], self.v[b as usize]);
             let (dx, dy) = (pb[0] - pa[0], pb[1] - pa[1]);
-            let len = dx.hypot (dy);
 
-            if len < 1e-3 { continue; }
+            if dx.hypot (dy) < 1e-3 { continue; }
 
-            let (px, py) = (-dy / len * WIRE_HALF_M, dx / len * WIRE_HALF_M);
-            let up = [0.0, 0.0, 1.0];
-            let i = prim.vert ([pa[0] + px, pa[1] + py, pa[2] + WIRE_LIFT_M], up);
-            prim.vert ([pa[0] - px, pa[1] - py, pa[2] + WIRE_LIFT_M], up);
-            prim.vert ([pb[0] - px, pb[1] - py, pb[2] + WIRE_LIFT_M], up);
-            prim.vert ([pb[0] + px, pb[1] + py, pb[2] + WIRE_LIFT_M], up);
-            prim.tri (i, i + 1, i + 2);
-            prim.tri (i, i + 2, i + 3);
+            prim.seg (a, b);
          }
       }
 

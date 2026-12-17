@@ -2,7 +2,7 @@
 //   ground:    adaptive terrain triangles, with land, water and road polygons
 //              clipped onto them (one glb, one material per colour)
 //   buildings: each footprint extruded as-is, roof earcut from the footprint
-//   wire:      the terrain triangle edges, for the wireframe view
+//   wire:      the terrain triangle edges as lines, for the wireframe view
 
 use crate::dem::DemSet;
 use crate::geom::Window;

@@ -1,8 +1,9 @@
 // Mesh builder and binary glTF writer. One primitive per material colour, so a
-// whole layer is one draw. Vertices are held as local (east, north, up) and
-// stored in glTF Y-up as (east, up, -north); the engine's Rx(+90) maps that
-// back to east/north/up. (e, n, u) -> (e, u, -n) is a proper rotation, so
-// winding is preserved.
+// whole layer is one draw. A triangle mesh writes mode 4. A line mesh writes
+// mode 1 (LINES) and leaves normals out. Vertices are held as local
+// (east, north, up) and stored in glTF Y-up as (east, up, -north); the
+// engine's Rx(+90) maps that back to east/north/up. (e, n, u) -> (e, u, -n)
+// is a proper rotation, so winding is preserved.
 
 pub struct Prim
 {
@@ -26,6 +27,11 @@ impl Prim
       self.idx.extend_from_slice (&[a, b, c]);
    }
 
+   pub fn seg (&mut self, a: u32, b: u32)
+   {
+      self.idx.extend_from_slice (&[a, b]);
+   }
+
    pub fn count (&self) -> u32 { self.pos.len () as u32 }
 }
 
@@ -33,6 +39,15 @@ impl Prim
 pub struct Mesh
 {
    prims: Vec<Prim>,
+   line: bool,
+}
+
+impl Mesh
+{
+   pub fn line () -> Mesh
+   {
+      Mesh { prims: Vec::new (), line: true }
+   }
 }
 
 impl Mesh
@@ -104,17 +119,30 @@ impl Mesh
          }
 
          let n_pos = bin.len () - o_pos;
-         let o_nrm = align (&mut bin);
+         let v0 = views.len ();
 
-         for v in &p.nrm
+         views.push (format! ("{{\"buffer\":0,\"byteOffset\":{o_pos},\"byteLength\":{n_pos},\"target\":34962}}"));
+
+         let mut a_nrm = 0usize;
+
+         if !self.line
          {
-            for g in [v[0], v[2], -v[1]]
+            let o_nrm = align (&mut bin);
+
+            for v in &p.nrm
             {
-               bin.extend_from_slice (&g.to_le_bytes ());
+               for g in [v[0], v[2], -v[1]]
+               {
+                  bin.extend_from_slice (&g.to_le_bytes ());
+               }
             }
+
+            let n_nrm = bin.len () - o_nrm;
+
+            views.push (format! ("{{\"buffer\":0,\"byteOffset\":{o_nrm},\"byteLength\":{n_nrm},\"target\":34962}}"));
+            a_nrm = accessors.len () + 1;
          }
 
-         let n_nrm = bin.len () - o_nrm;
          let o_idx = align (&mut bin);
 
          for i in &p.idx
@@ -123,10 +151,8 @@ impl Mesh
          }
 
          let n_idx = bin.len () - o_idx;
-         let v0 = views.len ();
+         let v_idx = views.len ();
 
-         views.push (format! ("{{\"buffer\":0,\"byteOffset\":{o_pos},\"byteLength\":{n_pos},\"target\":34962}}"));
-         views.push (format! ("{{\"buffer\":0,\"byteOffset\":{o_nrm},\"byteLength\":{n_nrm},\"target\":34962}}"));
          views.push (format! ("{{\"buffer\":0,\"byteOffset\":{o_idx},\"byteLength\":{n_idx},\"target\":34963}}"));
 
          let a0 = accessors.len ();
@@ -135,13 +161,28 @@ impl Mesh
             "{{\"bufferView\":{v0},\"componentType\":5126,\"count\":{},\"type\":\"VEC3\",\"min\":[{:.5},{:.5},{:.5}],\"max\":[{:.5},{:.5},{:.5}]}}",
             p.pos.len (), pmin[0], pmin[1], pmin[2], pmax[0], pmax[1], pmax[2]
          ));
-         accessors.push (format! ("{{\"bufferView\":{},\"componentType\":5126,\"count\":{},\"type\":\"VEC3\"}}", v0 + 1, p.nrm.len ()));
-         accessors.push (format! ("{{\"bufferView\":{},\"componentType\":5125,\"count\":{},\"type\":\"SCALAR\"}}", v0 + 2, p.idx.len ()));
 
-         primitives.push (format! (
-            "{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{}}},\"indices\":{},\"material\":{k}}}",
-            a0 + 1, a0 + 2
-         ));
+         if !self.line
+         {
+            accessors.push (format! ("{{\"bufferView\":{},\"componentType\":5126,\"count\":{},\"type\":\"VEC3\"}}", v0 + 1, p.nrm.len ()));
+         }
+
+         let a_idx = accessors.len ();
+
+         accessors.push (format! ("{{\"bufferView\":{v_idx},\"componentType\":5125,\"count\":{},\"type\":\"SCALAR\"}}", p.idx.len ()));
+
+         if self.line
+         {
+            primitives.push (format! (
+               "{{\"attributes\":{{\"POSITION\":{a0}}},\"indices\":{a_idx},\"material\":{k},\"mode\":1}}"
+            ));
+         }
+         else
+         {
+            primitives.push (format! (
+               "{{\"attributes\":{{\"POSITION\":{a0},\"NORMAL\":{a_nrm}}},\"indices\":{a_idx},\"material\":{k}}}"
+            ));
+         }
 
          let [r, g, b] = [linear (p.rgb[0]), linear (p.rgb[1]), linear (p.rgb[2])];
 

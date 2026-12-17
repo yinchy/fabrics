@@ -3,6 +3,13 @@ use crate::draw;
 use crate::geom::{self, Window};
 use crate::tin;
 
+fn glb_json (bytes: &[u8]) -> String
+{
+   let json_len = u32::from_le_bytes (bytes[12..16].try_into ().unwrap ()) as usize;
+
+   String::from_utf8_lossy (&bytes[20..20 + json_len]).into_owned ()
+}
+
 fn fetch (url: &str) -> Vec<u8>
 {
    let path = std::env::temp_dir ().join ("map-tile-fetch.bin");
@@ -96,6 +103,7 @@ fn dallas_tile_has_buildings_and_relief ()
    assert! (built.ground.starts_with (b"glTF"), "ground glb");
    assert! (built.buildings.starts_with (b"glTF"), "buildings glb");
    assert! (built.wire.starts_with (b"glTF"), "wire glb");
+   assert! (glb_json (&built.wire).contains ("\"mode\":1"), "wire glb is a line list");
 
    let dir = std::env::temp_dir ();
    std::fs::write (dir.join ("map-tile-ground.glb"), &built.ground).unwrap ();
