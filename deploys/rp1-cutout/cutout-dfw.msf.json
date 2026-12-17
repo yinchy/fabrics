@@ -1,0 +1,53 @@
+{
+   "Container": "rp1-cutout-dfw",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "map.wasm"
+      }
+   ],
+   "Data": {
+      "Scene": {
+         "wsName": "DFW Cutout",
+         "aChild": [
+            {
+               "wsName": "DFW Airport",
+               "sAttachment": "https://map.rockportsoft.com/dfw/airport/signed-dfw-airport.msf",
+               "dq4Rotation": [
+                  0.477047729187,
+                  -0.029336513096,
+                  -0.053915448678,
+                  0.876731405546
+               ],
+               "dd3Bound": [
+                  7000,
+                  10000,
+                  200
+               ],
+               "Cut": {
+                  "aRing": [
+                     [
+                        -3500,
+                        -5000
+                     ],
+                     [
+                        3500,
+                        -5000
+                     ],
+                     [
+                        3500,
+                        5000
+                     ],
+                     [
+                        -3500,
+                        5000
+                     ]
+                  ],
+                  "dMin": -500,
+                  "dMax": 600
+               }
+            }
+         ]
+      }
+   }
+}

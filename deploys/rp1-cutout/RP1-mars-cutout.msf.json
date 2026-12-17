@@ -1,0 +1,45 @@
+{
+   "Container": "rp1_map_misc",
+   "Services": {
+      "Map": {
+         "sNamespace": "rp1_map_misc",
+         "sService": "Socket.IO",
+         "sConnect": "secure=true;server=server5-map-misc.rp1.com:443;session=Null",
+         "bAuth": false,
+         "wClass": 72,
+         "twObjectIx": 3
+      }
+   },
+   "Modules": [
+      {
+         "sUrl": "https://cdn.rp1.com/test/wasm/RP1_Map_Earth.wasm"
+      },
+      {
+         "sUrl": "inject.wasm",
+         "sHash": "sha256-c0727f961d9d5a96e12b487eec337be6db0d2313c679078210471789a6816784"
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "000000",
+      "Ambient": {
+         "fBrightness": 0.02
+      },
+      "Directional": {
+         "fBrightness": 3.0,
+         "rgbColor": "FFFFFF",
+         "dq4Rotation": [
+            0,
+            0.707106781186548,
+            -0.5,
+            0.5
+         ]
+      }
+   },
+   "Data": {
+      "Inject": {
+         "sReference": "https://raw.githubusercontent.com/MetaversalCorp/start-fabric/refs/heads/main/01-basic.json",
+         "Position": [3400500.0, 0.0, 0.0],
+         "Scale": [100000.0, 100000.0, 100000.0]
+      }
+   }
+}

@@ -1,0 +1,55 @@
+{
+   "Container": "rp1-cutout-gulf",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "map.wasm"
+      }
+   ],
+   "Data": {
+      "Scene": {
+         "wsName": "Gulf Cutout",
+         "aChild": [
+            {
+               "wsName": "Gulf Pad",
+               "Resource": {
+                  "sReference": "pad.glb"
+               },
+               "dq4Rotation": [
+                  0,
+                  0.7071067811865476,
+                  0,
+                  0.7071067811865476
+               ],
+               "dd3Bound": [
+                  40000,
+                  40000,
+                  80
+               ],
+               "Cut": {
+                  "aRing": [
+                     [
+                        -20000,
+                        -20000
+                     ],
+                     [
+                        20000,
+                        -20000
+                     ],
+                     [
+                        20000,
+                        20000
+                     ],
+                     [
+                        -20000,
+                        20000
+                     ]
+                  ],
+                  "dMin": -8000,
+                  "dMax": 8000
+               }
+            }
+         ]
+      }
+   }
+}
