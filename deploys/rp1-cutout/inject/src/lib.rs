@@ -30,15 +30,22 @@
 // NODE::Initialize sees subtype 255 and spawns that fabric in the root frame.
 //
 // Earth is terrestrial class 72, object 1. Mars is terrestrial class 72,
-// object 3. The map root stays resident, so the attachment is not closed when
-// a continent goes out of view. A repeating timer reopens the child if it is
-// ever missing.
+// object 3. When twGateIx / aGateIx is set, the child is opened only once
+// Sneeze's terrestrial proximity streamer has opened those local map tiles
+// (and closed again when the primary gate tile unloads), which works whether
+// the planet fabric is standalone or attached inside a solar-system fabric.
+// When no gate tile is set, optional dRadius / dRadius_Close gate on the
+// viewport camera distance in standalone planet frames.
 //
 // Fabric Data.Inject fields:
-//    sReference   fabric URL to spawn (default 01-basic.json)
-//    twObjectIx   optional parent index; 0 means Services.Map.twObjectIx
-//    Position     local metres under the map root
-//    Scale        local scale axes
+//    sReference     fabric URL to spawn (default 01-basic.json)
+//    twObjectIx     optional parent index; 0 means Services.Map.twObjectIx
+//    twGateIx       optional terrestrial tile index that must be live to open
+//    aGateIx        optional list of tile indices; all open, first keeps open
+//    Position       local metres under the map root
+//    Scale          local scale axes
+//    dRadius        optional camera distance in metres (when no gate tile)
+//    dRadius_Close  camera distance in metres that closes it (default 1.25 x dRadius)
 // ---------------------------------------------------------------------------
 
 use nanoserde::DeJson;
@@ -50,6 +57,8 @@ extern "C"
    fn Call (nOffset: i32, nSize: i32) -> i64;
 }
 
+const TYPE_VIEWPORT: u16 = 5;
+const METHOD_VIEWPORT_POSITION_GET: u16 = 1;
 const TYPE_NODE: u16 = 8;
 const METHOD_POSITION_GET: u16 = 10;
 const METHOD_NAME_GET: u16 = 15;
@@ -60,14 +69,20 @@ const TICK_MS: i32 = 250;
 const TIMER_PARAM: u64 = 1;
 
 const DEFAULT_REFERENCE: &str = "https://raw.githubusercontent.com/MetaversalCorp/start-fabric/refs/heads/main/01-basic.json";
+const DEFAULT_RADIUS: f64 = 50000.0;
+const DEFAULT_CLOSE_FACTOR: f64 = 1.25;
 
 #[derive(DeJson)]
 struct INJECT_DATA
 {
-   sReference:  Option<String>,
-   twObjectIx:  Option<u64>,
-   Position:    Option<Vec<f64>>,
-   Scale:       Option<Vec<f64>>,
+   sReference:    Option<String>,
+   twObjectIx:    Option<u64>,
+   twGateIx:      Option<u64>,
+   aGateIx:       Option<Vec<u64>>,
+   Position:      Option<Vec<f64>>,
+   Scale:         Option<Vec<f64>>,
+   dRadius:       Option<f64>,
+   dRadius_Close: Option<f64>,
 }
 
 #[derive(DeJson)]
@@ -79,16 +94,21 @@ struct MAP_DATA
 
 struct STATE
 {
-   twFabricIx:   u64,
-   twTimerIx:    u64,
-   wClass:       u16,
-   sReference:   String,
-   twObjectIx:   u64,
-   d3Position:   [f64; 3],
-   d3Scale:      [f64; 3],
-   qwParent:     u64,
-   qwInjected:   u64,
-   bLogged_Wait: bool,
+   twFabricIx:    u64,
+   twTimerIx:     u64,
+   wClass:        u16,
+   sReference:    String,
+   twObjectIx:    u64,
+   aGateIx:       Vec<u64>,
+   d3Position:    [f64; 3],
+   d3Scale:       [f64; 3],
+   dRadius:       f64,
+   dRadius_Close: f64,
+   qwParent:      u64,
+   qwInjected:    u64,
+   pInjected:     Option<NODE>,
+   bLogged_Wait:  bool,
+   bLogged_Far:   bool,
 }
 
 static mut STATE_STORE: Vec<STATE> = Vec::new ();
@@ -207,6 +227,37 @@ fn Node_Position (qwComposed: u64) -> Option<(f64, f64, f64)>
    pResult
 }
 
+fn Camera_Position (twFabricIx: u64) -> Option<(f64, f64, f64)>
+{
+   let mut pResult = None;
+   let mut aByte = [0u8; 24];
+   let mut aPacket = Vec::with_capacity (32);
+
+   aPacket.extend_from_slice (&TYPE_VIEWPORT.to_le_bytes ());
+   aPacket.extend_from_slice (&METHOD_VIEWPORT_POSITION_GET.to_le_bytes ());
+   aPacket.extend_from_slice (&0u32.to_le_bytes ());
+   aPacket.extend_from_slice (&twFabricIx.to_le_bytes ());
+   aPacket.extend_from_slice (&(aByte.as_mut_ptr () as u32 as i32).to_le_bytes ());
+   aPacket.extend_from_slice (&(aByte.len () as i32).to_le_bytes ());
+
+   if Packet_Send (&mut aPacket) == 24
+   {
+      let mut aValue = [0f64; 3];
+
+      for i in 0..3
+      {
+         let mut aWord = [0u8; 8];
+
+         aWord.copy_from_slice (&aByte[i * 8..i * 8 + 8]);
+         aValue[i] = f64::from_le_bytes (aWord);
+      }
+
+      pResult = Some ((aValue[0], aValue[1], aValue[2]));
+   }
+
+   pResult
+}
+
 fn Json_Text (sRaw: &str) -> String
 {
    let sTrim = sRaw.trim ();
@@ -273,6 +324,7 @@ fn Inject_Open (pHost: &HOST, pState: &mut STATE) -> bool
    if pNode.IsValid ()
    {
       pState.qwInjected = pNode.Composed ();
+      pState.pInjected = Some (pNode);
       bOpened = true;
 
       pHost.Console ().Log (&format! ("Inject WASM: opened {} under object {} ({})", pState.sReference, SNEEZE_OBJECTIX_INDEX (pState.qwParent), pState.qwParent));
@@ -281,14 +333,57 @@ fn Inject_Open (pHost: &HOST, pState: &mut STATE) -> bool
    bOpened
 }
 
-fn Tick (pHost: &HOST, pState: &mut STATE)
+fn Inject_Close (pHost: &HOST, pState: &mut STATE)
 {
-   if pState.qwInjected != 0  &&  Node_Live (pState.qwInjected)
+   if let Some (pNode) = pState.pInjected
    {
-      return;
+      pHost.Fabric ().Node_Close (pNode);
+      pHost.Console ().Log (&format! ("Inject WASM: closed {}", pState.sReference));
    }
 
    pState.qwInjected = 0;
+   pState.pInjected = None;
+}
+
+fn Camera_Distance (pHost: &HOST, pState: &STATE) -> Option<f64>
+{
+   let mut pResult = None;
+
+   if let (Some ((dCamX, dCamY, dCamZ)), Some ((dX, dY, dZ))) = (Camera_Position (pHost.Index ()), Node_Position (pState.qwParent))
+   {
+      let dDX = dCamX - (dX + pState.d3Position[0]);
+      let dDY = dCamY - (dY + pState.d3Position[1]);
+      let dDZ = dCamZ - (dZ + pState.d3Position[2]);
+
+      pResult = Some ((dDX * dDX + dDY * dDY + dDZ * dDZ).sqrt ());
+   }
+
+   pResult
+}
+
+fn Gate_Missing (pState: &STATE) -> Option<u64>
+{
+   let mut pMissing = None;
+
+   for &twGateIx in &pState.aGateIx
+   {
+      if !Node_Live (Compose (pState.wClass, twGateIx))
+      {
+         pMissing = Some (twGateIx);
+         break;
+      }
+   }
+
+   pMissing
+}
+
+fn Tick (pHost: &HOST, pState: &mut STATE)
+{
+   if pState.qwInjected != 0  &&  !Node_Live (pState.qwInjected)
+   {
+      pState.qwInjected = 0;
+      pState.pInjected = None;
+   }
 
    if pState.qwParent == 0  ||  !Node_Live (pState.qwParent)
    {
@@ -318,7 +413,60 @@ fn Tick (pHost: &HOST, pState: &mut STATE)
 
    if pState.qwParent != 0
    {
-      Inject_Open (pHost, pState);
+      if !pState.aGateIx.is_empty ()
+      {
+         if pState.qwInjected == 0
+         {
+            if let Some (twMissing) = Gate_Missing (pState)
+            {
+               if !pState.bLogged_Far
+               {
+                  pHost.Console ().Log (&format! ("Inject WASM: waiting for gate tile class {} object {} for {}", pState.wClass, twMissing, pState.sReference));
+                  pState.bLogged_Far = true;
+               }
+            }
+            else
+            {
+               pHost.Console ().Log (&format! ("Inject WASM: gate tile(s) live for {}", pState.sReference));
+               Inject_Open (pHost, pState);
+               pState.bLogged_Far = false;
+            }
+         }
+         else if !Node_Live (Compose (pState.wClass, pState.aGateIx[0]))
+         {
+            pHost.Console ().Log (&format! ("Inject WASM: gate tile {} unloaded, closing {}", pState.aGateIx[0], pState.sReference));
+            Inject_Close (pHost, pState);
+         }
+      }
+      else if pState.dRadius > 0.0
+      {
+         if let Some (dDistance) = Camera_Distance (pHost, pState)
+         {
+            if pState.qwInjected == 0
+            {
+               if dDistance <= pState.dRadius
+               {
+                  pHost.Console ().Log (&format! ("Inject WASM: camera {:.0} m from {}, within {:.0} m", dDistance, pState.sReference, pState.dRadius));
+                  Inject_Open (pHost, pState);
+                  pState.bLogged_Far = false;
+               }
+               else if !pState.bLogged_Far
+               {
+                  pHost.Console ().Log (&format! ("Inject WASM: camera {:.0} m from {}, waiting for {:.0} m", dDistance, pState.sReference, pState.dRadius));
+                  pState.bLogged_Far = true;
+               }
+            }
+            else if dDistance > pState.dRadius_Close
+            {
+               pHost.Console ().Log (&format! ("Inject WASM: camera {:.0} m from {}, beyond {:.0} m", dDistance, pState.sReference, pState.dRadius_Close));
+               Inject_Close (pHost, pState);
+            }
+         }
+      }
+      else if pState.qwInjected == 0
+      {
+         Inject_Open (pHost, pState);
+      }
    }
 }
 
@@ -346,8 +494,12 @@ impl INSTANCE for INJECT
    {
       let mut sReference = DEFAULT_REFERENCE.to_string ();
       let mut twObjectIx = 0u64;
+      let mut aGateIx: Vec<u64> = Vec::new ();
       let mut d3Position = [0.0, 0.0, 0.0];
       let mut d3Scale = [1.0, 1.0, 1.0];
+      let mut dRadius = 0.0;
+      let mut dRadius_Close = 0.0;
+      let mut bRadius_Set = false;
       let mut wClass = CLASS_TERRESTRIAL;
 
       pHost.Console ().Log (&format! ("Inject WASM: Open (twFabricIx={})", pHost.Index ()));
@@ -391,8 +543,41 @@ impl INSTANCE for INJECT
                }
             }
 
+            if let Some (twValue) = pInject.twGateIx
+            {
+               if twValue != 0
+               {
+                  aGateIx.push (twValue);
+               }
+            }
+
+            if let Some (aList) = pInject.aGateIx
+            {
+               for twValue in aList
+               {
+                  if twValue != 0  &&  !aGateIx.contains (&twValue)
+                  {
+                     aGateIx.push (twValue);
+                  }
+               }
+            }
+
             d3Position = Axis3 (&pInject.Position, 0.0);
             d3Scale = Axis3 (&pInject.Scale, 1.0);
+
+            if let Some (dValue) = pInject.dRadius
+            {
+               bRadius_Set = true;
+               if dValue > 0.0
+               {
+                  dRadius = dValue;
+               }
+            }
+
+            if let Some (dValue) = pInject.dRadius_Close
+            {
+               dRadius_Close = dValue;
+            }
          }
          else
          {
@@ -405,6 +590,16 @@ impl INSTANCE for INJECT
          pHost.Console ().Error ("Inject WASM: sReference exceeds the 127-byte resource field");
       }
 
+      if aGateIx.is_empty ()  &&  !bRadius_Set
+      {
+         dRadius = DEFAULT_RADIUS;
+      }
+
+      if dRadius > 0.0  &&  dRadius_Close < dRadius
+      {
+         dRadius_Close = dRadius * DEFAULT_CLOSE_FACTOR;
+      }
+
       let twTimerIx = pHost.Timer ().Interval (TICK_MS, eSNEEZE_ABI_TIMER_UNIT::kSNEEZE_ABI_TIMER_UNIT_MS, TIMER_PARAM);
 
       States ().push (STATE
@@ -414,11 +609,16 @@ impl INSTANCE for INJECT
          wClass,
          sReference,
          twObjectIx,
+         aGateIx,
          d3Position,
          d3Scale,
+         dRadius,
+         dRadius_Close,
          qwParent:     0,
          qwInjected:   0,
+         pInjected:    None,
          bLogged_Wait: false,
+         bLogged_Far:  false,
       });
 
       if let Some (pState) = State_Find (pHost.Index ())

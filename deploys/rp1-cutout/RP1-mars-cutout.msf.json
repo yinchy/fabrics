@@ -16,7 +16,7 @@
       },
       {
          "sUrl": "inject.wasm",
-         "sHash": "sha256-c0727f961d9d5a96e12b487eec337be6db0d2313c679078210471789a6816784"
+         "sHash": "sha256-86dd12ae96a4f2886097a39fa16edfb9726a922dc93f3dd088b80eeaaa6612bf"
       }
    ],
    "Primary": {
@@ -39,7 +39,8 @@
       "Inject": {
          "sReference": "https://raw.githubusercontent.com/MetaversalCorp/start-fabric/refs/heads/main/01-basic.json",
          "Position": [3400500.0, 0.0, 0.0],
-         "Scale": [100000.0, 100000.0, 100000.0]
+         "Scale": [100000.0, 100000.0, 100000.0],
+         "dRadius": 5000000.0
       }
    }
 }
