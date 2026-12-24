@@ -1,0 +1,35 @@
+{
+   "Container": "rp1_map_earth",
+   "Services": {
+      "Map": {
+         "sNamespace": "rp1_map_earth",
+         "sService": "Socket.IO",
+         "sConnect": "secure=true;server=server5-map-earth.rp1.com:443;session=Null",
+         "bAuth": false,
+         "wClass": 72,
+         "twObjectIx": 1
+      }
+   },
+   "Modules": [
+      {
+         "sUrl": "wasm/RP1_Map_Earth.wasm"
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "000000",
+      "Ambient": {
+         "fBrightness": 0.02
+      },
+      "Directional": {
+         "fBrightness": 3.0,
+         "rgbColor": "FFFFFF",
+         "dq4Rotation": [
+            0,
+            0.707106781186548,
+            -0.5,
+            0.5
+         ]
+      }
+   },
+   "Data": {}
+}
