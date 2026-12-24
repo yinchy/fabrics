@@ -1,0 +1,209 @@
+{
+   "Container": "gnd",
+   "Services": [],
+   "Modules": [
+      {
+         "sUrl": "wasm/map.wasm",
+         "sHash": "sha256-a7b9b03a6bf7e88a3cd3dd65fff6dae263f7c8ad61864dbd6aedcadfbcf66718"
+      }
+   ],
+   "Primary": {
+      "Ambient": {
+         "fBrightness": 0.5
+      },
+      "Directional": {
+         "fBrightness": 0.5,
+         "fColor": "FFFFFF",
+         "Rotation": [
+            0.0,
+            0.15927,
+            0.15413,
+            0.97513
+         ]
+      }
+   },
+   "Data": {
+      "Camera": {
+         "Bounds": false,
+         "Scale": 1,
+         "Position": [
+            0,
+            0,
+            0
+         ]
+      },
+      "Scene": {
+         "Head": {
+            "Self": "T-3505"
+         },
+         "Name": "GND",
+         "Transform": {
+            "Position": [
+               0,
+               0,
+               0
+            ],
+            "Scale": [
+               1,
+               1,
+               1
+            ]
+         },
+         "Bound": {
+            "Max": [
+               3963.048457553759,
+               4129.992490840394,
+               1000.3345790114253
+            ]
+         },
+         "aChildren": [
+            {
+               "Head": {
+                  "Self": "P-?"
+               },
+               "Name": "ATC",
+               "Type": {
+                  "bType": 1,
+                  "bSubtype": 255
+               },
+               "Resource": {
+                  "sReference": "https://cdn.rp1.com/fabric/atc/liveATC.json?<name>&<radius>&lat_lon=[52.054818,-1.344739]&name=GND&radius=15"
+               },
+               "Transform": {
+                  "Position": [
+                     0,
+                     0,
+                     0
+                  ],
+                  "Rotation": [
+                     0,
+                     0,
+                     0,
+                     1
+                  ],
+                  "Scale": [
+                     1,
+                     1,
+                     1
+                  ]
+               },
+               "Bound": {
+                  "Max": [
+                     4000,
+                     4000,
+                     4000
+                  ]
+               }
+            },
+            {
+               "Head": {
+                  "Self": "P-?"
+               },
+               "Name": "Clock",
+               "Type": {
+                  "bType": 1,
+                  "bSubtype": 255
+               },
+               "Resource": {
+                  "sReference": "https://cdn.rp1.com/fabric/dc/clock-toggle.json"
+               },
+               "Transform": {
+                  "Position": [
+                     0,
+                     0,
+                     200
+                  ],
+                  "Rotation": [
+                     0,
+                     0,
+                     0,
+                     1
+                  ],
+                  "Scale": [
+                     1,
+                     1,
+                     1
+                  ]
+               },
+               "Bound": {
+                  "Max": [
+                     50,
+                     50,
+                     50
+                  ]
+               }
+            },
+            {
+               "Head": {
+                  "Self": "P-?"
+               },
+               "Name": "ArtemisLogo",
+               "Type": {
+                  "bType": 1,
+                  "bSubtype": 255
+               },
+               "Resource": {
+                  "sReference": "ArtemisLogo.msf"
+               },
+               "Transform": {
+                  "Position": [
+                     500,
+                     0,
+                     300
+                  ],
+                  "Scale": [
+                     400,
+                     400,
+                     400
+                  ]
+               },
+               "Bound": {
+                  "Max": [
+                     400,
+                     400,
+                     400
+                  ]
+               }
+            },
+            {
+               "Head": {
+                  "Self": "P-?"
+               },
+               "Name": "GND-ATC",
+               "Type": {
+                  "bType": 1,
+                  "bSubtype": 255
+               },
+               "Resource": {
+                  "sReference": "https://cdn.rp1.com/fabric/geo/map-tile.json?lat_lon=[52.054818,-1.344739]&len_wid=[2000,2000]"
+               },
+               "Transform": {
+                  "Position": [
+                     0,
+                     0,
+                     0
+                  ],
+                  "Rotation": [
+                     0,
+                     0,
+                     0,
+                     1
+                  ],
+                  "Scale": [
+                     1,
+                     1,
+                     1
+                  ]
+               },
+               "Bound": {
+                  "Max": [
+                     2000,
+                     2000,
+                     2000
+                  ]
+               }
+            }
+         ]
+      }
+   }
+}
