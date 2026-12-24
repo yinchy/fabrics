@@ -7,7 +7,8 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-sneeze = { path = "../../../Sneeze/deps/repos/SneezeSDK/Rust" }
+# Pinned to the SneezeSDK_Rust PR #1 merge (scene controls, 0.2 ABI); crates.io 0.2.0 predates it.
+sneeze = { git = "https://github.com/MetaversalCorp/SneezeSDK_Rust", rev = "b00bfd196a6abbdf8138e3bcd9f0b5aaa0ed8496" }
 
 [profile.release]
 opt-level = "s"
