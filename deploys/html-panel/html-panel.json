@@ -1,0 +1,24 @@
+{
+   "Container": "html-panel",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "html_panel.wasm"
+      }
+   ],
+   "Data": {
+      "Page": {
+         "sUrl": "sample.html",
+         "sCss": ""
+      },
+      "Panel": {
+         "dd3Bound": [1.6, 0.9, 0],
+         "nWidth": 1280,
+         "nHeight": 720,
+         "bDensity": 1,
+         "sScale": "fov",
+         "sBillboard": "world",
+         "sFilter": "mipmap"
+      }
+   }
+}

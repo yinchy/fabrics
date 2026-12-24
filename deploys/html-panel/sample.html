@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>html-panel sample</title>
+  <style>
+    body { background-color: #f6f7f9; font-family: Arial, Helvetica, sans-serif; padding: 28px 36px; }
+    h1 { color: #b4530a; margin-top: 0; }
+    .note { background-color: #fff6e6; border-left: 4px #f0a030; padding: 8px 12px; }
+    table { width: 100%; }
+    th { background-color: #e3e7ed; }
+    td, th { border-bottom: 1px #d5dae1; }
+  </style>
+  <script>document.title = "never runs";</script>
+</head>
+<body>
+  <h1>Static HTML on an RmlUi panel</h1>
+  <p>This page is fetched by <code>html_panel.wasm</code>, converted from HTML to RML, and drawn on a panel.
+     Entities such as &copy; &mdash; &ldquo;quotes&rdquo; and &#x2192; come through as text.</p>
+  <p class="note"><strong>Note:</strong> scripts, forms, and remote images are not supported.</p>
+  <h2>Lists</h2>
+  <ul>
+    <li>Unordered item one</li>
+    <li>Unordered item <em>two</em></li>
+  </ul>
+  <ol>
+    <li>First step
+    <li>Second step
+  </ol>
+  <h2>Table</h2>
+  <table>
+    <tr><th>Setting</th><th>Value</th></tr>
+    <tr><td>dd3Bound</td><td>1.6 &times; 0.9</td></tr>
+    <tr><td>nWidth &times; nHeight</td><td>1280 &times; 720</td></tr>
+  </table>
+</body>
+</html>
