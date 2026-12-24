@@ -19,6 +19,9 @@
          "sScale": "fov",
          "sBillboard": "world",
          "sFilter": "mipmap"
+      },
+      "Actions": {
+         "notes": "log:the Log a note button was clicked"
       }
    }
 }

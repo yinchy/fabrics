@@ -46,6 +46,37 @@ fn Normalize (sPath: &str) -> String
    sOut
 }
 
+// True for a reference the panel can load: http(s), protocol-relative, or a path.
+// False for fragments and other schemes (mailto:, javascript:, tel:, data:).
+pub fn Is_Navigable (sHref: &str) -> bool
+{
+   let sHref = sHref.trim ();
+
+   if sHref.is_empty () || sHref.starts_with ('#')
+   {
+      return false;
+   }
+
+   if let Some (nScheme) = sHref.find ("://")
+   {
+      let sScheme = &sHref[..nScheme];
+
+      return sScheme.eq_ignore_ascii_case ("http") || sScheme.eq_ignore_ascii_case ("https");
+   }
+
+   match (sHref.find (':'), sHref.find (['/', '?', '#']))
+   {
+      (Some (nColon), Some (nStop)) => nColon > nStop,
+      (Some (_), None) => false,
+      _ => true,
+   }
+}
+
+pub fn Without_Fragment (sUrl: &str) -> &str
+{
+   sUrl.split ('#').next ().unwrap_or (sUrl)
+}
+
 pub fn Resolve (sBase: &str, sRef: &str) -> String
 {
    let sRef = sRef.trim ();
@@ -96,7 +127,28 @@ pub fn Resolve (sBase: &str, sRef: &str) -> String
 #[cfg(test)]
 mod tests
 {
-   use super::Resolve;
+   use super::{Is_Navigable, Resolve, Without_Fragment};
+
+   #[test]
+   fn Navigable ()
+   {
+      for sHref in ["a.html", "./a.html?x=1#top", "/a", "../a", "https://a/b", "HTTP://a/b", "//a/b", "dir/a:b.html", "?q=1", "a.html#frag"]
+      {
+         assert! (Is_Navigable (sHref), "{sHref}");
+      }
+
+      for sHref in ["", "  ", "#top", "mailto:a@b", "javascript:go()", "tel:123", "data:text/html,x", "ftp://a/b", "file:///a", "about:blank"]
+      {
+         assert! (!Is_Navigable (sHref), "{sHref}");
+      }
+   }
+
+   #[test]
+   fn Fragments ()
+   {
+      assert_eq! (Without_Fragment ("https://a/b.html#x"), "https://a/b.html");
+      assert_eq! (Without_Fragment ("https://a/b.html?q=1"), "https://a/b.html?q=1");
+   }
 
    #[test]
    fn Resolves ()

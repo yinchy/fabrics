@@ -9,8 +9,12 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 nanoserde = { version = "0.2.1", default-features = false, features = ["json"] }
 
+# The guest SDK from GitHub, not crates.io. Panel clicks (INSTANCE::Pointer) landed in
+# SneezeSDK_Rust after sneeze 0.2.0 was published, and that is the newest crates.io
+# release. This is the merge of PR #1 (still the 0.2 ABI). Move to a crates.io version
+# once one includes Pointer.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-sneeze = "0.2.0"
+sneeze = { git = "https://github.com/MetaversalCorp/SneezeSDK_Rust", rev = "b00bfd196a6abbdf8138e3bcd9f0b5aaa0ed8496" }
 
 [profile.release]
 opt-level = "s"

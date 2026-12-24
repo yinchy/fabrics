@@ -18,6 +18,14 @@
   <p>This page is fetched by <code>html_panel.wasm</code>, converted from HTML to RML, and drawn on a panel.
      Entities such as &copy; &mdash; &ldquo;quotes&rdquo; and &#x2192; come through as text.</p>
   <p class="note"><strong>Note:</strong> scripts, forms, and remote images are not supported.</p>
+  <h2>Links and buttons</h2>
+  <p>Click a link: <a href="page2.html">go to page two</a>. A link to <a href="#top">a fragment</a> or a
+     <a href="mailto:someone@example.com">mail address</a> is drawn but does nothing.</p>
+  <p>
+    <button data-href="page2.html">Page two</button>
+    <input type="button" value="Reload" data-action="reload">
+    <button id="notes">Log a note</button>
+  </p>
   <h2>Lists</h2>
   <ul>
     <li>Unordered item one</li>

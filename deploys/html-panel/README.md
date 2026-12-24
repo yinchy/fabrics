@@ -59,6 +59,35 @@ its "window size".
 The module writes these settings into the panel node's `PANEL_PROPERTIES` bytes, which Sneeze
 added on 2026-10-27, so it needs a host built from that or later.
 
+## Links and buttons
+
+Clicking the panel works for `<a href>`, `<button>`, and `<input type="button|submit|reset">`.
+The engine reports a click as the id of the nearest element at or above it, so the module gives
+each link and button an id (your own `id` is kept when it is plain letters, digits, `-` or `_`).
+
+| In the page | What a click does |
+|---|---|
+| `<a href="page.html">` | Loads that page (relative to the current page). `#fragment`, `mailto:`, `javascript:` and other non-http links are drawn but do nothing. |
+| `<button data-href="page.html">` | Loads that page. |
+| `<button data-action="...">` | Runs an action, below. |
+| `<button id="x">` with an entry in `Data.Actions` | Runs that entry. |
+
+Actions are `back`, `forward`, `reload`, `home` (the first page), `log:<text>` (writes to the
+console), or a page to load. Back and Forward use a history of the last 50 pages.
+
+`Data.Actions` maps an element id to an action and wins over what the page says, so a fabric can
+rewire a page it doesn't control. Page references there are relative to the fabric file:
+
+```json
+"Actions": { "notes": "log:clicked", "start": "pages/start.html", "close": "back" }
+```
+
+If a page can't be loaded, the panel shows an error card with **Back** (when there is history) and
+**Reload** buttons. Buttons are drawn as `.rml-button` blocks, which you can restyle in `Page.sCss`.
+
+Clicks need a Sneeze host that sends panel clicks to modules, and the build of the SDK that
+receives them; see Build.
+
 ## What the conversion does
 
 RmlUi is not a browser. The module re-emits the page as RML:
@@ -75,7 +104,8 @@ RmlUi is not a browser. The module re-emits the page as RML:
 - **Fonts.** A `font-family` the host hasn't loaded draws no text, so every `font-family` and `font`
   shorthand is pointed at Inter, the face Sneeze loads.
 - **Dropped.** `<script>`, `<noscript>`, `<iframe>`, `<svg>`, `<canvas>`, `<video>`, `<audio>`, form
-  controls, `<head>` content except `<style>`, `on*` handlers, and the CSS at-rules RCSS can't take
+  fields (`<input>` other than buttons, `<select>`, `<textarea>`), `<head>` content except
+  `<style>`, `on*` handlers, and the CSS at-rules RCSS can't take
   (`@import`, `@font-face`, `@charset`, `@supports`, ...). `@media` and `@keyframes` are kept.
 
 ## Limits
@@ -84,12 +114,20 @@ RmlUi is not a browser. The module re-emits the page as RML:
 - **No external stylesheets.** `<link rel="stylesheet">` is dropped. Put CSS in a `<style>` block or
   in `Page.sCss`.
 - **No remote images.** Sneeze's RmlUi loads `<img src>` from a local file path only.
-- **Not interactive.** Links don't navigate, and the panel doesn't scroll. Content past `nHeight` is
-  clipped.
+- **Clicks only.** Links and buttons work, but there is no hover, typing, or form submission: text
+  fields, checkboxes, and dropdowns are dropped. The panel doesn't scroll, and content past
+  `nHeight` is clipped.
 - **RCSS is not CSS.** Unsupported properties are ignored, so layouts that need floats, grid, or
   `position: sticky` won't match a browser.
 
 ## Build
+
+The module depends on the Rust guest SDK from GitHub, pinned in `Cargo.toml` to
+[SneezeSDK_Rust `b00bfd1`](https://github.com/MetaversalCorp/SneezeSDK_Rust/commit/b00bfd196a6abbdf8138e3bcd9f0b5aaa0ed8496),
+not to a crates.io version. Panel clicks (`INSTANCE::Pointer`) were added to that repo after
+`sneeze 0.2.0`, the newest crates.io release, was published, so 0.2.0 can't build this module.
+The first build needs network access to fetch that commit. Move back to a crates.io version once
+one includes `Pointer`.
 
 From this folder:
 

@@ -11,7 +11,11 @@
 //  - a font-family resolves only to faces the host loaded (Inter); any other
 //    family draws no text at all.
 // So the page is re-emitted as well-formed RML under BASE_RCSS, with scripts,
-// embedded media, and form controls dropped.
+// embedded media, and form controls dropped. Links and buttons are kept: each gets
+// an id and is returned as a TARGET, because the engine reports a panel click as
+// the id of the nearest element at or above it.
+
+use crate::url::Is_Navigable;
 
 pub const BASE_RCSS: &str = "\
 body { display: block; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 16dp; overflow: hidden; \
@@ -49,7 +53,9 @@ tr { display: table-row; }\n\
 td, th { display: table-cell; padding: 0.25em 0.5em; text-align: left; }\n\
 colgroup { display: table-column-group; }\n\
 col { display: table-column; }\n\
-img { display: inline-block; }\n";
+img { display: inline-block; }\n\
+.rml-button { display: inline-block; margin: 0.2em 0.4em 0.2em 0; padding: 0.4em 1em; font-weight: bold; \
+text-align: center; color: #1b1f24; background-color: #e3e7ed; border-width: 1dp; border-color: #aab2be; border-radius: 6dp; }\n";
 
 const VOID: &[&str] = &["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"];
 
@@ -58,7 +64,7 @@ const RAW: &[&str] = &["script", "style", "textarea", "title", "xmp"];
 // Dropped together with everything inside them.
 const DROP: &[&str] = &[
    "script", "noscript", "template", "iframe", "object", "embed", "svg", "math", "canvas", "video", "audio",
-   "picture", "select", "textarea", "button", "input", "title", "xmp", "style",
+   "picture", "select", "textarea", "input", "title", "xmp", "style",
 ];
 
 // Tag removed, content kept.
@@ -535,13 +541,33 @@ pub fn Clean_Css (sCss: &str) -> String
    Rewrite_Fonts (&sOut)
 }
 
-fn Attributes (aAttr: &[(String, Option<String>)]) -> String
+// A link or button the panel can act on when it is clicked. The engine reports a
+// click as the id of the nearest element at or above it that has one.
+pub struct TARGET
+{
+   pub sId: String,
+   pub sHref: String,
+   pub sAction: String,
+}
+
+pub struct CONVERTED
+{
+   pub sRml: String,
+   pub aTarget: Vec<TARGET>,
+}
+
+fn Attribute<'a> (aAttr: &'a [(String, Option<String>)], sName: &str) -> Option<&'a str>
+{
+   aAttr.iter ().find (|(sKey, _)| sKey == sName).map (|(_, sValue)| sValue.as_deref ().unwrap_or (""))
+}
+
+fn Attributes (aAttr: &[(String, Option<String>)], aSkip: &[&str]) -> String
 {
    let mut sOut = String::new ();
 
    for (sName, sValue) in aAttr
    {
-      if sName.is_empty () || sName.starts_with ("on") || !sName.bytes ().all (Is_Name)
+      if sName.is_empty () || sName.starts_with ("on") || !sName.bytes ().all (Is_Name) || aSkip.contains (&sName.as_str ())
       {
          continue;
       }
@@ -573,6 +599,7 @@ fn Attributes (aAttr: &[(String, Option<String>)]) -> String
 struct OPEN
 {
    sName: String,
+   sSource: String,
    nCount: i64,
 }
 
@@ -580,10 +607,61 @@ struct BUILDER
 {
    sOut: String,
    aStack: Vec<OPEN>,
+   aTarget: Vec<TARGET>,
+   nId: u32,
 }
 
 impl BUILDER
 {
+   // The page's own id when it is safe to write back unquoted, else a fresh one.
+   fn Id (&mut self, aAttr: &[(String, Option<String>)], sPrefix: &str) -> String
+   {
+      if let Some (sId) = Attribute (aAttr, "id")
+      {
+         let sId = Decode (sId);
+
+         if !sId.is_empty () && sId.bytes ().all (|c| c.is_ascii_alphanumeric () || c == b'-' || c == b'_')
+         {
+            return sId;
+         }
+      }
+
+      self.nId += 1;
+      format! ("{sPrefix}{}", self.nId)
+   }
+
+   fn Target (&mut self, sId: &str, aAttr: &[(String, Option<String>)], sHref: &str)
+   {
+      let sAction = Attribute (aAttr, "data-action").map (|sValue| Decode (sValue).trim ().to_string ()).unwrap_or_default ();
+      let sHref = if sHref.is_empty () { Attribute (aAttr, "data-href").map (|sValue| Decode (sValue).trim ().to_string ()).unwrap_or_default () } else { sHref.to_string () };
+
+      if (!sAction.is_empty () || Is_Navigable (&sHref)) && !self.aTarget.iter ().any (|pTarget| pTarget.sId == sId)
+      {
+         self.aTarget.push (TARGET { sId: sId.to_string (), sHref: if Is_Navigable (&sHref) { sHref } else { String::new () }, sAction });
+      }
+   }
+
+   // <button> and <input type=button|submit|reset> become a styled block the user can click.
+   fn Button_Attributes (&mut self, aAttr: &[(String, Option<String>)]) -> String
+   {
+      let sId = self.Id (aAttr, "hp-b");
+      let sClass = Attribute (aAttr, "class").map (|sClass| format! (" {}", Decode (sClass).replace ('"', ""))).unwrap_or_default ();
+
+      self.Target (&sId, aAttr, "");
+
+      format! (" class=\"rml-button{sClass}\" id=\"{sId}\"{}", Attributes (aAttr, &["id", "class", "type", "name", "value", "disabled", "data-href", "data-action"]))
+   }
+
+   fn Input_Button (&mut self, aAttr: &[(String, Option<String>)])
+   {
+      let sType = Attribute (aAttr, "type").unwrap_or ("").to_ascii_lowercase ();
+      let sDefault = match sType.as_str () { "submit" => "Submit", "reset" => "Reset", _ => "" };
+      let sLabel = Attribute (aAttr, "value").map (Decode).filter (|sValue| !sValue.is_empty ()).unwrap_or_else (|| sDefault.to_string ());
+      let sAttr = self.Button_Attributes (aAttr);
+
+      self.sOut.push_str (&format! ("<div{sAttr}>{}</div>", Escape (&sLabel)));
+   }
+
    fn Pop_To (&mut self, nKeep: usize)
    {
       while self.aStack.len () > nKeep
@@ -639,17 +717,34 @@ impl BUILDER
          _ => {}
       }
 
-      let sAttr = Attributes (aAttr);
+      let (sTag, sAttr) = match sName
+      {
+         "button" => ("div", self.Button_Attributes (aAttr)),
+
+         "a" => match Attribute (aAttr, "href").map (Decode).filter (|sHref| Is_Navigable (sHref))
+         {
+            Some (sHref) =>
+            {
+               let sId = self.Id (aAttr, "hp-l");
+
+               self.Target (&sId, aAttr, &sHref);
+               ("a", format! (" id=\"{sId}\"{}", Attributes (aAttr, &["id"])))
+            }
+            None => ("a", Attributes (aAttr, &[])),
+         },
+
+         _ => (sName, Attributes (aAttr, &[])),
+      };
 
       if VOID.contains (&sName)
       {
-         self.sOut.push_str (&format! ("<{sName}{sAttr}/>"));
+         self.sOut.push_str (&format! ("<{sTag}{sAttr}/>"));
          return;
       }
 
       if bSelf
       {
-         self.sOut.push_str (&format! ("<{sName}{sAttr}></{sName}>"));
+         self.sOut.push_str (&format! ("<{sTag}{sAttr}></{sTag}>"));
          return;
       }
 
@@ -662,8 +757,8 @@ impl BUILDER
          0
       };
 
-      self.sOut.push_str (&format! ("<{sName}{sAttr}>"));
-      self.aStack.push (OPEN { sName: sName.to_string (), nCount: nStart });
+      self.sOut.push_str (&format! ("<{sTag}{sAttr}>"));
+      self.aStack.push (OPEN { sName: sTag.to_string (), sSource: sName.to_string (), nCount: nStart });
 
       if sName == "li"
       {
@@ -689,7 +784,7 @@ impl BUILDER
 
    fn Close (&mut self, sName: &str)
    {
-      if let Some (nIz) = self.aStack.iter ().rposition (|pOpen| pOpen.sName == sName)
+      if let Some (nIz) = self.aStack.iter ().rposition (|pOpen| pOpen.sSource == sName)
       {
          self.Pop_To (nIz);
       }
@@ -709,12 +804,17 @@ impl BUILDER
    }
 }
 
-// sCss is extra RCSS appended after the page's own styles.
 pub fn Html_To_Rml (sHtml: &str, sCss: &str) -> String
+{
+   Convert (sHtml, sCss).sRml
+}
+
+// sCss is extra RCSS appended after the page's own styles.
+pub fn Convert (sHtml: &str, sCss: &str) -> CONVERTED
 {
    let mut aStyle: Vec<&str> = Vec::new ();
    let mut sBody = String::new ();
-   let mut pBuilder = BUILDER { sOut: String::new (), aStack: Vec::new () };
+   let mut pBuilder = BUILDER { sOut: String::new (), aStack: Vec::new (), aTarget: Vec::new (), nId: 0 };
    let mut nHead = 0;
    let mut pSkip: Option<(String, u32)> = None;
    let mut sRaw = String::new ();
@@ -765,7 +865,7 @@ pub fn Html_To_Rml (sHtml: &str, sCss: &str) -> String
                "head" => { nHead += 1; continue; }
                "body" =>
                {
-                  sBody = Attributes (&aAttr);
+                  sBody = Attributes (&aAttr, &[]);
                   nHead = 0;
                   continue;
                }
@@ -774,6 +874,15 @@ pub fn Html_To_Rml (sHtml: &str, sCss: &str) -> String
 
             if nHead > 0 || UNWRAP.contains (&sName.as_str ()) || sName.contains (':')
             {
+               continue;
+            }
+
+            if sName == "input"
+            {
+               if matches! (Attribute (&aAttr, "type").map (|sType| sType.to_ascii_lowercase ()).as_deref (), Some ("button" | "submit" | "reset"))
+               {
+                  pBuilder.Input_Button (&aAttr);
+               }
                continue;
             }
 
@@ -838,18 +947,33 @@ pub fn Html_To_Rml (sHtml: &str, sCss: &str) -> String
       sStyle.push ('\n');
    }
 
-   format! ("<rml><head><style>{}</style></head><body{}>{}</body></rml>", sStyle, sBody, pBuilder.sOut)
+   let sRml = format! ("<rml><head><style>{}</style></head><body{}>{}</body></rml>", sStyle, sBody, pBuilder.sOut);
+
+   CONVERTED { sRml, aTarget: pBuilder.aTarget }
 }
 
 // A plain status card (loading, errors) on the same base sheet.
 pub fn Message_Rml (sTitle: &str, sDetail: &str) -> String
 {
+   Message_Buttons_Rml (sTitle, sDetail, &[])
+}
+
+// The same card with clickable buttons, each (id, label), under the detail text.
+pub fn Message_Buttons_Rml (sTitle: &str, sDetail: &str, aButton: &[(&str, &str)]) -> String
+{
+   let mut sButton = String::new ();
+
+   for (sId, sLabel) in aButton
+   {
+      sButton.push_str (&format! ("<div class=\"rml-button\" id=\"{sId}\">{}</div>", Escape (sLabel)));
+   }
+
    format! (
       "<rml><head><style>{BASE_RCSS}\
 #msg {{ display: block; position: absolute; left: 8%; top: 30%; width: 84%; text-align: center; }}\
 #title {{ display: block; font-size: 28dp; font-weight: bold; margin: 0 0 12dp 0; }}\
-#detail {{ display: block; font-size: 16dp; color: #5b6470; }}\
-</style></head><body><div id=\"msg\"><span id=\"title\">{}</span><span id=\"detail\">{}</span></div></body></rml>",
+#detail {{ display: block; font-size: 16dp; color: #5b6470; margin: 0 0 16dp 0; }}\
+</style></head><body><div id=\"msg\"><span id=\"title\">{}</span><span id=\"detail\">{}</span>{sButton}</div></body></rml>",
       Escape (sTitle),
       Escape (sDetail).replace ('\n', "<br/>"),
    )
@@ -961,6 +1085,52 @@ mod tests
       let sRml = Html_To_Rml ("</div><div><span>open", "");
 
       assert_eq! (Body (&sRml), "<div><span>open</span></div>");
+   }
+
+   #[test]
+   fn Links_Get_Ids_And_Targets ()
+   {
+      let pDone = Convert ("<p><a href=\"next.html\">Next</a> <a href=\"#top\">Top</a> <a href=\"mailto:a@b\">Mail</a> <a id=\"mine\" href=\"https://x/y\">Y</a> <a>No href</a></p>", "");
+
+      assert_eq! (
+         Body (&pDone.sRml),
+         "<p><a id=\"hp-l1\" href=\"next.html\">Next</a> <a href=\"#top\">Top</a> <a href=\"mailto:a@b\">Mail</a> <a id=\"mine\" href=\"https://x/y\">Y</a> <a>No href</a></p>"
+      );
+
+      let aPair: Vec<(&str, &str)> = pDone.aTarget.iter ().map (|pTarget| (pTarget.sId.as_str (), pTarget.sHref.as_str ())).collect ();
+
+      assert_eq! (aPair, vec![("hp-l1", "next.html"), ("mine", "https://x/y")]);
+   }
+
+   #[test]
+   fn Buttons_Become_Clickable_Blocks ()
+   {
+      let pDone = Convert (
+         "<form><button data-href=\"p2.html\" class=\"big\">Next <b>page</b></button> \
+          <input type=\"button\" id=\"go\" value=\"Go &amp; see\" data-action=\"reload\"> \
+          <input type=submit> <input type=text name=q> <button id=\"x y\" data-action=\"back\">Back</button></form>",
+         "",
+      );
+
+      assert_eq! (
+         Body (&pDone.sRml),
+         "<div class=\"rml-button big\" id=\"hp-b1\">Next <b>page</b></div> \
+          <div class=\"rml-button\" id=\"go\">Go &amp; see</div> \
+          <div class=\"rml-button\" id=\"hp-b2\">Submit</div>  \
+          <div class=\"rml-button\" id=\"hp-b3\">Back</div>"
+      );
+
+      let aTarget: Vec<(&str, &str, &str)> = pDone.aTarget.iter ().map (|pTarget| (pTarget.sId.as_str (), pTarget.sHref.as_str (), pTarget.sAction.as_str ())).collect ();
+
+      assert_eq! (aTarget, vec![("hp-b1", "p2.html", ""), ("go", "", "reload"), ("hp-b3", "", "back")]);
+   }
+
+   #[test]
+   fn Button_Card_Has_Ids ()
+   {
+      let sRml = Message_Buttons_Rml ("Oops", "404", &[("hp-back", "Back"), ("hp-reload", "Reload")]);
+
+      assert! (sRml.contains ("<div class=\"rml-button\" id=\"hp-back\">Back</div><div class=\"rml-button\" id=\"hp-reload\">Reload</div>"));
    }
 
    #[test]

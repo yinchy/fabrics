@@ -3,8 +3,8 @@
 use nanoserde::DeJson;
 use sneeze::*;
 
-use crate::html::{Html_To_Rml, Message_Rml};
-use crate::url::Resolve;
+use crate::html::{Convert, Message_Buttons_Rml, Message_Rml, TARGET};
+use crate::url::{Is_Navigable, Resolve, Without_Fragment};
 
 // The root frame produces no geometry of its own; it only parents the panel.
 const CELESTIAL_STARSYSTEM: u8 = 9;
@@ -21,6 +21,11 @@ const BILLBOARD: &[&str] = &["world", "camera", "off"];
 const FILTER: &[&str] = &["mipmap", "nearest", "linear"];
 
 const TIMEOUT_MS: i32 = 30_000;
+const HISTORY_MAX: usize = 50;
+
+// Buttons the module puts on its own error card.
+const ID_BACK: &str = "hp-back";
+const ID_RELOAD: &str = "hp-reload";
 
 struct PANEL_CONFIG
 {
@@ -42,7 +47,12 @@ struct PAGE
    pPanel: NODE,
    twRequestIx: u64,
    sUrl: String,
+   sHome: String,
    sCss: String,
+   bShown: bool,
+   aBack: Vec<String>,
+   aForward: Vec<String>,
+   aTarget: Vec<TARGET>,
 }
 
 struct HTML_PANEL;
@@ -212,6 +222,163 @@ fn Drop_Page (twFabricIx: u64)
    }
 }
 
+fn Error_Card (pPage: &mut PAGE, sTitle: &str, sDetail: &str)
+{
+   let mut aButton: Vec<(&str, &str)> = Vec::new ();
+
+   if !pPage.aBack.is_empty ()
+   {
+      aButton.push ((ID_BACK, "Back"));
+   }
+
+   aButton.push ((ID_RELOAD, "Reload"));
+   pPage.aTarget.clear ();
+   pPage.pPanel.Panel_Set (&Message_Buttons_Rml (sTitle, sDetail, &aButton));
+}
+
+// Fetches sUrl and shows it when it arrives. History is the caller's business.
+fn Load (pHost: &HOST, pPage: &mut PAGE, sUrl: &str)
+{
+   if pPage.twRequestIx != 0
+   {
+      REQUEST::New (pPage.twRequestIx).Close ();
+      pPage.twRequestIx = 0;
+   }
+
+   pPage.sUrl = Without_Fragment (sUrl).to_string ();
+   pPage.bShown = false;
+   pPage.aTarget.clear ();
+   pPage.pPanel.Panel_Set (&Message_Rml ("Loading", &pPage.sUrl));
+
+   let twRequestIx = Issue (pHost, &pPage.sUrl);
+
+   if twRequestIx == 0
+   {
+      pHost.Console ().Error (&format! ("html-panel: request was refused ({})", pPage.sUrl));
+
+      let sDetail = format! ("The request was refused.\n{}", pPage.sUrl);
+
+      Error_Card (pPage, "Page not loaded", &sDetail);
+      return;
+   }
+
+   pHost.Console ().Info (&format! ("html-panel: loading {}", pPage.sUrl));
+   pPage.twRequestIx = twRequestIx;
+}
+
+fn Navigate (pHost: &HOST, pPage: &mut PAGE, sUrl: &str)
+{
+   if pPage.bShown
+   {
+      pPage.aBack.push (pPage.sUrl.clone ());
+
+      if pPage.aBack.len () > HISTORY_MAX
+      {
+         pPage.aBack.remove (0);
+      }
+   }
+
+   pPage.aForward.clear ();
+   Load (pHost, pPage, sUrl);
+}
+
+fn Go_Back (pHost: &HOST, pPage: &mut PAGE)
+{
+   let Some (sPrev) = pPage.aBack.pop () else { return };
+
+   if pPage.bShown
+   {
+      pPage.aForward.push (pPage.sUrl.clone ());
+   }
+
+   Load (pHost, pPage, &sPrev);
+}
+
+fn Go_Forward (pHost: &HOST, pPage: &mut PAGE)
+{
+   let Some (sNext) = pPage.aForward.pop () else { return };
+
+   if pPage.bShown
+   {
+      pPage.aBack.push (pPage.sUrl.clone ());
+   }
+
+   Load (pHost, pPage, &sNext);
+}
+
+// What a click on sId does: (action or reference, what a reference is relative to).
+// Data.Actions.<id> wins over the page's own data-action / href, so a fabric can
+// rewire any id in a page it does not control.
+fn Action_For (pHost: &HOST, pPage: &PAGE, sId: &str) -> Option<(String, String)>
+{
+   match sId
+   {
+      ID_BACK => return Some (("back".to_string (), String::new ())),
+      ID_RELOAD => return Some (("reload".to_string (), String::new ())),
+      _ => {}
+   }
+
+   if !sId.contains ('.')
+   {
+      if let Some (sAction) = Text (pHost, &format! ("Actions.{sId}"))
+      {
+         return Some ((sAction.trim ().to_string (), pHost.Location ().Href ().to_string ()));
+      }
+   }
+
+   let pTarget = pPage.aTarget.iter ().find (|pTarget| pTarget.sId == sId)?;
+
+   // Both come from the fetched page, so a path in either is relative to that page.
+   if !pTarget.sAction.is_empty ()
+   {
+      Some ((pTarget.sAction.clone (), pPage.sUrl.clone ()))
+   }
+   else
+   {
+      Some ((pTarget.sHref.clone (), pPage.sUrl.clone ()))
+   }
+}
+
+fn Run (pHost: &HOST, pPage: &mut PAGE, sAction: &str, sBase: &str)
+{
+   let sAction = sAction.trim ();
+
+   match sAction
+   {
+      "back" => Go_Back (pHost, pPage),
+      "forward" => Go_Forward (pHost, pPage),
+      "reload" =>
+      {
+         let sUrl = pPage.sUrl.clone ();
+
+         Load (pHost, pPage, &sUrl);
+      }
+      "home" =>
+      {
+         let sHome = pPage.sHome.clone ();
+
+         Navigate (pHost, pPage, &sHome);
+      }
+      _ =>
+      {
+         if let Some (sText) = sAction.strip_prefix ("log:")
+         {
+            pHost.Console ().Info (&format! ("html-panel: {}", sText.trim ()));
+         }
+         else if Is_Navigable (sAction)
+         {
+            let sUrl = Resolve (sBase, sAction);
+
+            Navigate (pHost, pPage, &sUrl);
+         }
+         else
+         {
+            pHost.Console ().Warn (&format! ("html-panel: \"{sAction}\" is not a page or an action"));
+         }
+      }
+   }
+}
+
 impl INSTANCE for HTML_PANEL
 {
    fn Open (pHost: &HOST)
@@ -241,28 +408,33 @@ impl INSTANCE for HTML_PANEL
       let Some (sRef) = Text (pHost, "Page.sUrl") else
       {
          pConsole.Warn ("html-panel: no page at Data.Page.sUrl");
-         pPanel.Panel (&Message_Rml ("No page", "Set Data.Page.sUrl in the fabric."));
+         pPanel.Panel_Set (&Message_Rml ("No page", "Set Data.Page.sUrl in the fabric."));
          return;
       };
 
-      let sUrl = Resolve (pHost.Location ().Href (), &sRef);
-      let sCss = Text (pHost, "Page.sCss").unwrap_or_default ();
-
-      pPanel.Panel (&Message_Rml ("Loading", &sUrl));
-
-      let twRequestIx = Issue (pHost, &sUrl);
-
-      if twRequestIx == 0
-      {
-         pConsole.Error (&format! ("html-panel: request was refused ({sUrl})"));
-         pPanel.Panel (&Message_Rml ("Page not loaded", &format! ("The request was refused.\n{sUrl}")));
-         return;
-      }
-
-      pConsole.Info (&format! ("html-panel: loading {sUrl} ({} x {} px, bound {} x {})", pConfig.nWidth, pConfig.nHeight, pConfig.aBound[0], pConfig.aBound[1]));
-
       Drop_Page (pHost.Index ());
-      Pages ().push (PAGE { twFabricIx: pHost.Index (), pPanel, twRequestIx, sUrl, sCss });
+
+      let sHome = Without_Fragment (&Resolve (pHost.Location ().Href (), &sRef)).to_string ();
+
+      pConsole.Info (&format! ("html-panel: panel {} x {} px, bound {} x {}", pConfig.nWidth, pConfig.nHeight, pConfig.aBound[0], pConfig.aBound[1]));
+
+      Pages ().push (PAGE
+      {
+         twFabricIx: pHost.Index (),
+         pPanel,
+         twRequestIx: 0,
+         sUrl: String::new (),
+         sHome: sHome.clone (),
+         sCss: Text (pHost, "Page.sCss").unwrap_or_default (),
+         bShown: false,
+         aBack: Vec::new (),
+         aForward: Vec::new (),
+         aTarget: Vec::new (),
+      });
+
+      let pPage = Pages ().last_mut ().unwrap ();
+
+      Load (pHost, pPage, &sHome);
    }
 
    fn Request (pHost: &HOST, pRequest: REQUEST, bSuccess: bool)
@@ -281,15 +453,33 @@ impl INSTANCE for HTML_PANEL
       if aBody.is_empty ()
       {
          pHost.Console ().Error (&format! ("html-panel: page was not loaded ({nStatus} {sError}) {}", pPage.sUrl));
-         pPage.pPanel.Panel (&Message_Rml ("Page not loaded", &format! ("{nStatus} {sError}\n{}", pPage.sUrl)));
+
+         let sDetail = format! ("{nStatus} {sError}\n{}", pPage.sUrl);
+
+         Error_Card (pPage, "Page not loaded", &sDetail);
          return;
       }
 
       let sHtml = String::from_utf8_lossy (&aBody);
-      let sRml = Html_To_Rml (&sHtml, &pPage.sCss);
+      let pDone = Convert (&sHtml, &pPage.sCss);
 
-      pHost.Console ().Info (&format! ("html-panel: {} bytes of HTML -> {} bytes of RML", aBody.len (), sRml.len ()));
-      pPage.pPanel.Panel (&sRml);
+      pHost.Console ().Info (&format! ("html-panel: {} bytes of HTML -> {} bytes of RML, {} clickable", aBody.len (), pDone.sRml.len (), pDone.aTarget.len ()));
+
+      pPage.aTarget = pDone.aTarget;
+      pPage.bShown = true;
+      pPage.pPanel.Panel_Set (&pDone.sRml);
+   }
+
+   // A click on a panel element that has an id (or sits inside one).
+   fn Pointer (pHost: &HOST, sId: &str)
+   {
+      let Some (pPage) = Pages ().iter_mut ().find (|pPage| pPage.twFabricIx == pHost.Index ()) else { return };
+
+      match Action_For (pHost, pPage, sId)
+      {
+         Some ((sAction, sBase)) => Run (pHost, pPage, &sAction, &sBase),
+         None => pHost.Console ().Log (&format! ("html-panel: click on #{sId} has no action")),
+      }
    }
 
    fn Close (pHost: &HOST)
