@@ -12,7 +12,7 @@
    },
    "Modules": [
       {
-         "sUrl": "wasm/RP1_Map_Earth.wasm"
+         "sUrl": "https://cdn.rp1.com/test/wasm/RP1_Map_Earth.wasm"
       }
    ],
    "Primary": {
