@@ -22,7 +22,6 @@ const DEFAULT_BILLBOARD: u32 = 1;
 
 struct CLOCK;
 
-#[derive(Copy, Clone)]
 struct PLACE
 {
    aPosition:  [f64; 3],
@@ -39,10 +38,8 @@ struct PLACE
 struct FACE
 {
    twFabricIx: u64,
-   pRoot: NODE,
    pPanel: NODE,
    nStamp: i32,
-   Place: PLACE,
    bShown: bool,
    bDrawn: bool,
 }
@@ -229,10 +226,7 @@ fn Configure (pObject: &mut SNEEZE_ABI_MAPOBJECT, pPlace: &PLACE)
    pObject.Properties_Celestial (f32::from_bits (nRaster), f32::from_bits (nMode), 0, 0.0, 0.0);
 }
 
-// Opens a panel with a zero bound, then sets its RML. A zero bound is not
-// rasterized, so this write lands before the panel has a document. Reloading
-// RML on a panel that is already drawing closes that document on the timer
-// thread and crashes the host.
+// Opens a panel with a zero bound and sets its RML; Show gives it its size.
 fn OpenPanel (pHost: &HOST, pRoot: NODE, sTime: &str, pPlace: &PLACE, bShown: bool) -> NODE
 {
    let mut pFace = SNEEZE_ABI_MAPOBJECT::Panel ();
@@ -261,53 +255,28 @@ fn Show (pPanel: NODE, pPlace: &PLACE)
    pPanel.Bound (pPlace.aBound[0], pPlace.aBound[1], pPlace.aBound[2]);
 }
 
+// Rewrites the RML of the panel that is already showing. The host keeps the
+// previous pixels until the new document has rasterized, so the face never
+// goes blank between seconds.
 fn Replace (pHost: &HOST)
 {
    let twFabricIx = pHost.Index ();
    let (nNow, sTime) = Stamp (pHost);
 
-   let pSlot = {
-      let pFace = Faces ().iter ().find (|pFace| pFace.twFabricIx == twFabricIx);
+   let Some (pFace) = Faces ().iter_mut ().find (|pFace| pFace.twFabricIx == twFabricIx) else { return };
 
-      let Some (pFace) = pFace else { return };
+   let bTime = pFace.bShown && pFace.nStamp != nNow;
+   let bVis  = pFace.bShown != pFace.bDrawn;
 
-      let bTime = pFace.bShown && pFace.nStamp != nNow;
-      let bVis  = pFace.bShown != pFace.bDrawn;
-
-      if !bTime && !bVis
-      {
-         return;
-      }
-
-      (pFace.pRoot, pFace.pPanel, pFace.Place, pFace.bShown)
-   };
-
-   let pPanel = OpenPanel (pHost, pSlot.0, &sTime, &pSlot.2, pSlot.3);
-
-   if !pPanel.IsValid ()
+   if bTime  ||  bVis
    {
-      pHost.Console ().Error ("clock toggle: replacement panel was not created");
-      return;
-   }
+      pFace.pPanel.Panel (&Document (&sTime, pFace.bShown));
+      pFace.bDrawn = pFace.bShown;
 
-   // Show the new face before retiring the old one, so a frame in between
-   // still has a clock-sized bound and the camera does not jump.
-   Show (pPanel, &pSlot.2);
-
-   if let Some (pFace) = Faces ().iter_mut ().find (|pFace| pFace.twFabricIx == twFabricIx)
-   {
-      pFace.pPanel = pPanel;
-      pFace.bDrawn = pSlot.3;
-
-      if pSlot.3
+      if pFace.bShown
       {
          pFace.nStamp = nNow;
       }
-   }
-
-   if !pHost.Fabric ().Node_Close (pSlot.1)
-   {
-      pSlot.1.Bound (0.0, 0.0, 0.0);
    }
 }
 
@@ -355,7 +324,7 @@ impl INSTANCE for CLOCK
       let pFaces = Faces ();
 
       pFaces.retain (|pFace| pFace.twFabricIx != twFabricIx);
-      pFaces.push (FACE { twFabricIx, pRoot, pPanel, nStamp, Place, bShown, bDrawn: bShown });
+      pFaces.push (FACE { twFabricIx, pPanel, nStamp, bShown, bDrawn: bShown });
 
       let twTimerIx = pHost.Timer ().Interval (TICK_MS, eSNEEZE_ABI_TIMER_UNIT::kSNEEZE_ABI_TIMER_UNIT_MS, 0);
 

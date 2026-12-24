@@ -3,7 +3,7 @@
    "Services": {},
    "Modules": [
       {
-         "sUrl": "clock_toggle.wasm?v=2",
+         "sUrl": "clock_toggle.wasm?v=3",
          "sHash": ""
       }
    ],
