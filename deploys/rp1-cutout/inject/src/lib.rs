@@ -46,6 +46,11 @@
 //    Scale          local scale axes
 //    dRadius        optional camera distance in metres (when no gate tile)
 //    dRadius_Close  camera distance in metres that closes it (default 1.25 x dRadius)
+//    sReference_Cut optional second fabric (holding only a Cut) opened at the
+//                   same position once sReference has been open nCut_Delay_ms,
+//                   so the terrain is not clipped before the replacement
+//                   geometry has streamed in. Closed together with sReference.
+//    nCut_Delay_ms  delay before sReference_Cut opens (default 8000)
 // ---------------------------------------------------------------------------
 
 use nanoserde::DeJson;
@@ -71,11 +76,14 @@ const TIMER_PARAM: u64 = 1;
 const DEFAULT_REFERENCE: &str = "https://raw.githubusercontent.com/MetaversalCorp/start-fabric/refs/heads/main/01-basic.json";
 const DEFAULT_RADIUS: f64 = 50000.0;
 const DEFAULT_CLOSE_FACTOR: f64 = 1.25;
+const DEFAULT_CUT_DELAY_MS: u32 = 8000;
 
 #[derive(DeJson)]
 struct INJECT_DATA
 {
    sReference:    Option<String>,
+   sReference_Cut: Option<String>,
+   nCut_Delay_ms: Option<u32>,
    twObjectIx:    Option<u64>,
    twGateIx:      Option<u64>,
    aGateIx:       Option<Vec<u64>>,
@@ -107,6 +115,11 @@ struct STATE
    qwParent:      u64,
    qwInjected:    u64,
    pInjected:     Option<NODE>,
+   sReference_Cut: String,
+   nCut_Delay:    u32,
+   nCut_Tick:     u32,
+   qwCut:         u64,
+   pCut:          Option<NODE>,
    bLogged_Wait:  bool,
    bLogged_Far:   bool,
 }
@@ -306,15 +319,15 @@ fn Parent_Find (pState: &STATE) -> u64
    qwFound
 }
 
-fn Inject_Open (pHost: &HOST, pState: &mut STATE) -> bool
+fn Attach_Open (pHost: &HOST, pState: &STATE, sName: &str, sReference: &str) -> Option<NODE>
 {
-   let mut bOpened = false;
+   let mut pResult = None;
    let mut pObject = SNEEZE_ABI_MAPOBJECT::Physical ();
 
-   pObject.Name ("Cutout")
+   pObject.Name (sName)
           .Parent (pState.wClass, SNEEZE_OBJECTIX_INDEX (pState.qwParent))
           .Subtype (SUBTYPE_ATTACH)
-          .Reference (&pState.sReference)
+          .Reference (sReference)
           .Position (pState.d3Position[0], pState.d3Position[1], pState.d3Position[2])
           .Scale_Axes (pState.d3Scale[0], pState.d3Scale[1], pState.d3Scale[2])
           .Bound (1.0, 1.0, 1.0);
@@ -323,18 +336,54 @@ fn Inject_Open (pHost: &HOST, pState: &mut STATE) -> bool
 
    if pNode.IsValid ()
    {
+      pHost.Console ().Log (&format! ("Inject WASM: opened {} under object {} ({})", sReference, SNEEZE_OBJECTIX_INDEX (pState.qwParent), pState.qwParent));
+      pResult = Some (pNode);
+   }
+
+   pResult
+}
+
+fn Inject_Open (pHost: &HOST, pState: &mut STATE) -> bool
+{
+   let mut bOpened = false;
+
+   if let Some (pNode) = Attach_Open (pHost, pState, "Cutout", &pState.sReference)
+   {
       pState.qwInjected = pNode.Composed ();
       pState.pInjected = Some (pNode);
+      pState.nCut_Tick = 0;
       bOpened = true;
-
-      pHost.Console ().Log (&format! ("Inject WASM: opened {} under object {} ({})", pState.sReference, SNEEZE_OBJECTIX_INDEX (pState.qwParent), pState.qwParent));
    }
 
    bOpened
 }
 
+fn Cut_Open (pHost: &HOST, pState: &mut STATE)
+{
+   if let Some (pNode) = Attach_Open (pHost, pState, "Cut", &pState.sReference_Cut)
+   {
+      pState.qwCut = pNode.Composed ();
+      pState.pCut = Some (pNode);
+   }
+}
+
+fn Cut_Close (pHost: &HOST, pState: &mut STATE)
+{
+   if let Some (pNode) = pState.pCut
+   {
+      pHost.Fabric ().Node_Close (pNode);
+      pHost.Console ().Log (&format! ("Inject WASM: closed {}", pState.sReference_Cut));
+   }
+
+   pState.qwCut = 0;
+   pState.pCut = None;
+   pState.nCut_Tick = 0;
+}
+
 fn Inject_Close (pHost: &HOST, pState: &mut STATE)
 {
+   Cut_Close (pHost, pState);
+
    if let Some (pNode) = pState.pInjected
    {
       pHost.Fabric ().Node_Close (pNode);
@@ -343,6 +392,36 @@ fn Inject_Close (pHost: &HOST, pState: &mut STATE)
 
    pState.qwInjected = 0;
    pState.pInjected = None;
+}
+
+fn Cut_Tick (pHost: &HOST, pState: &mut STATE)
+{
+   if pState.qwCut != 0  &&  !Node_Live (pState.qwCut)
+   {
+      pState.qwCut = 0;
+      pState.pCut = None;
+   }
+
+   if pState.qwInjected == 0
+   {
+      if pState.qwCut != 0
+      {
+         Cut_Close (pHost, pState);
+      }
+
+      pState.nCut_Tick = 0;
+   }
+   else if !pState.sReference_Cut.is_empty ()  &&  pState.qwCut == 0  &&  pState.qwParent != 0
+   {
+      if pState.nCut_Tick >= pState.nCut_Delay
+      {
+         Cut_Open (pHost, pState);
+      }
+      else
+      {
+         pState.nCut_Tick += 1;
+      }
+   }
 }
 
 fn Camera_Distance (pHost: &HOST, pState: &STATE) -> Option<f64>
@@ -468,6 +547,8 @@ fn Tick (pHost: &HOST, pState: &mut STATE)
          Inject_Open (pHost, pState);
       }
    }
+
+   Cut_Tick (pHost, pState);
 }
 
 fn State_Find (twFabricIx: u64) -> Option<&'static mut STATE>
@@ -493,6 +574,8 @@ impl INSTANCE for INJECT
    fn Open (pHost: &HOST)
    {
       let mut sReference = DEFAULT_REFERENCE.to_string ();
+      let mut sReference_Cut = String::new ();
+      let mut nCut_Delay_ms = DEFAULT_CUT_DELAY_MS;
       let mut twObjectIx = 0u64;
       let mut aGateIx: Vec<u64> = Vec::new ();
       let mut d3Position = [0.0, 0.0, 0.0];
@@ -533,6 +616,16 @@ impl INSTANCE for INJECT
                {
                   sReference = Json_Text (&sValue);
                }
+            }
+
+            if let Some (sValue) = pInject.sReference_Cut
+            {
+               sReference_Cut = Json_Text (&sValue);
+            }
+
+            if let Some (nValue) = pInject.nCut_Delay_ms
+            {
+               nCut_Delay_ms = nValue;
             }
 
             if let Some (twValue) = pInject.twObjectIx
@@ -585,7 +678,7 @@ impl INSTANCE for INJECT
          }
       }
 
-      if sReference.len () > 127
+      if sReference.len () > 127  ||  sReference_Cut.len () > 127
       {
          pHost.Console ().Error ("Inject WASM: sReference exceeds the 127-byte resource field");
       }
@@ -617,6 +710,11 @@ impl INSTANCE for INJECT
          qwParent:     0,
          qwInjected:   0,
          pInjected:    None,
+         sReference_Cut,
+         nCut_Delay:   nCut_Delay_ms / TICK_MS as u32,
+         nCut_Tick:    0,
+         qwCut:        0,
+         pCut:         None,
          bLogged_Wait: false,
          bLogged_Far:  false,
       });

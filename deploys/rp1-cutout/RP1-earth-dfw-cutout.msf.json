@@ -16,7 +16,7 @@
       },
       {
          "sUrl": "inject.wasm",
-         "sHash": "sha256-86dd12ae96a4f2886097a39fa16edfb9726a922dc93f3dd088b80eeaaa6612bf"
+         "sHash": "sha256-0039bd41cc18e7a3f5f22272dca4d9b75c383b43eea8d88a3c64402224fac1ea"
       }
    ],
    "Primary": {
@@ -38,6 +38,8 @@
    "Data": {
       "Inject": {
          "sReference": "cutout-dfw.msf.json",
+         "sReference_Cut": "cutout-dfw-cut.msf.json",
+         "nCut_Delay_ms": 8000,
          "Position": [
             -656835.374,
             -5320275.483,
