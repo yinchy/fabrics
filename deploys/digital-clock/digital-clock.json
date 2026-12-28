@@ -3,7 +3,7 @@
    "Services": {},
    "Modules": [
       {
-         "sUrl": "digital_clock.wasm?v=4",
+         "sUrl": "digital_clock.wasm?v=5",
          "sHash": ""
       }
    ],
@@ -15,7 +15,7 @@
             "Scale": [1, 1, 1]
          },
          "Bound": {
-            "Max": [100, 100, 0]
+            "Max": [0, 100, 100]
          },
          "Properties": {
             "nWidth": 0,

@@ -9,8 +9,8 @@ A panel fabric that plays an HLS video stream. Everything specific to this fabri
 `video_panel.wasm` is **not custom code**. It is a copy of Sneeze's standard panel module,
 `panel.wasm`, renamed so it isn't confused with the stock file.
 
-- SHA-256: `0ed3bb0c288e41215bcb335dee4ab419fd9b4bdbbbb85c565cb29409f1c60e45` (102,474 bytes)
-- Built: 2026-12-24 from the working tree of Sneeze `tools/wasm/panel`
+- SHA-256: `c6be1abecbc45fa68fe217459f477955322adfe6cb9bbaffb4ebfe9a477591cb` (101,771 bytes)
+- Built: 2026-12-27 from the working tree of Sneeze `tools/wasm/panel`
   (`cargo build --release --target wasm32-unknown-unknown --target-dir target`, output `panel.wasm`)
 - Source: [`tools/wasm/panel`](https://github.com/MetaversalCorp/Sneeze/tree/main/tools/wasm/panel)
   in [MetaversalCorp/Sneeze](https://github.com/MetaversalCorp/Sneeze)
@@ -19,11 +19,10 @@ Sneeze does not commit `.wasm` files, so the binary above is a local build.
 
 ## Size
 
-`Data.sScale` is `"node"`, so the panel is `Bound.xy` (1.6 x 1.0) metres times the node's
-accumulated scale. A parent fabric that attaches this one sets the size with its attachment
-node's `Transform.Scale` (scale 10 gives a 16 x 10 m panel). Without `sScale` the panel keeps
-the default FOV size: a fixed fraction of the framed view, with `Transform.Scale` ignored,
-which is huge in a large scene.
+The panel is `Bound.y` by `Bound.z` (1.6 x 1.0) metres times the node's accumulated scale.
+A parent fabric that attaches this one sets the size with its attachment node's
+`Transform.Scale` (scale 10 gives a 16 x 10 m panel). The front faces local +X, and the
+panel stands on its origin.
 
 ## Requirements
 

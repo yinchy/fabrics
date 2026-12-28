@@ -3,7 +3,7 @@
    "Services": [],
    "Modules": [
       {
-         "sUrl": "wasm/ATC_ADSBfi.wasm?v=2"
+         "sUrl": "wasm/ATC_ADSBfi.wasm?v=3"
       }
    ],
    "Primary": {
@@ -52,7 +52,7 @@
             "Scale": [1, 1, 1]
          },
          "Bound": {
-            "Max": [50, 16, 0]
+            "Max": [0, 50, 16]
          },
          "dAbove": 12.0,
          "Properties": {

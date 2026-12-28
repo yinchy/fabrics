@@ -567,8 +567,18 @@ static void Label_Load (HOST* pHost)
       aBound[2] = 0.0;
       if (Fill_Doubles (sBound, aBound, 3) >= 2)
       {
-         s_dLabelW = aBound[0];
-         s_dLabelH = aBound[1];
+         // New panels are Bound.y wide and Bound.z tall. An older datablock
+         // still stores width and height in x and y, with z unused.
+         if (aBound[2] > 0.0)
+         {
+            s_dLabelW = aBound[1];
+            s_dLabelH = aBound[2];
+         }
+         else
+         {
+            s_dLabelW = aBound[0];
+            s_dLabelH = aBound[1];
+         }
       }
       free (sBound);
    }
@@ -1105,8 +1115,8 @@ static int Craft_Find_Icao (const char* sIcao)
 }
 
 // The icon's top sits about a quarter of its length above the node. dAbove
-// is further clearance. The panel is centered, so half its height is added
-// and the card's bottom clears the airframe.
+// is further clearance. The panel stands on its origin, so that point is the
+// card's bottom edge and the card rises clear of the airframe.
 // Linear with distance from the origin: a tag at 2x Label.dNearM is drawn
 // twice as large, so its angle stays about the same for an eye at the origin.
 // The guest has no camera position. A tag on the field does not shrink below
@@ -1134,7 +1144,7 @@ static double Label_Lift (const CRAFT* p, double dScale)
 
    if (dScale < LABEL_DIST_MIN)
       dScale = LABEL_DIST_MIN;
-   return s_dLabelAbove + 0.25 * dLen + s_dLabelH * s_dLabelSY * dScale * 0.5;
+   return s_dLabelAbove + 0.25 * dLen;
 }
 
 static void Craft_Update_Pose (CRAFT* p)
@@ -1159,7 +1169,7 @@ static void Craft_Update_Pose (CRAFT* p)
       double dS = Label_Distance_Scale (dX, dY);
 
       Node_Position  (p->qwLabel, dX, dY, dZ + Label_Lift (p, dS));
-      Node_Scale_Axes (p->qwLabel, s_dLabelSX * dS, s_dLabelSY * dS, 1.0);
+      Node_Scale_Axes (p->qwLabel, 1.0, s_dLabelSX * dS, s_dLabelSY * dS);
    }
 }
 
@@ -1660,7 +1670,7 @@ static HNODE Label_Open (const CRAFT* p, const char* sSign)
    MapObject_Parent   (pPanel, s_wRootClass, s_twRootIx);
    MapObject_Name     (pPanel, aName);
    MapObject_Position  (pPanel, dX, dY, dZ);
-   MapObject_Scale_Axes (pPanel, s_dLabelSX * dS, s_dLabelSY * dS, 1.0);
+   MapObject_Scale_Axes (pPanel, 1.0, s_dLabelSX * dS, s_dLabelSY * dS);
    MapObject_Bound     (pPanel, 0.0, 0.0, 0.0);
    Label_Configure (pPanel);
 
@@ -1671,7 +1681,7 @@ static HNODE Label_Open (const CRAFT* p, const char* sSign)
       return 0;
 
    Node_Panel (qw, aDoc);
-   Node_Bound (qw, s_dLabelW, s_dLabelH, 0.0);
+   Node_Bound (qw, 0.0, s_dLabelW, s_dLabelH);
 
    if (!s_bLabelLogged)
    {
@@ -1874,8 +1884,8 @@ static int Legend_Row (const CRAFT* p, char* sOut, int nCap)
 }
 
 // Legend panel properties, packed like Label_Configure: u16 raster width and
-// height (0 = automatic), then u8 scale mode, billboard, density. Scale mode 1
-// makes the quad Bound.xy metres, so Data.Panel.dWidth / dHeight size it.
+// height (0 = automatic), then a reserved byte, billboard, density. The quad
+// is Bound.y wide and Bound.z tall, so Data.Panel.dWidth / dHeight size it.
 static void Panel_Configure (HMAPOBJECT pPanel)
 {
    uint32_t nRaster = ((uint32_t) s_nPanelPixW & 0xffffu)
@@ -1929,7 +1939,7 @@ static void Legend_Open (void)
    snprintf (aTitle, sizeof (aTitle), "%s liveATC - %d aircraft", s_aOriginName, s_nCraft);
    Xml_Escape (aTitle, aEscTitle, (int) sizeof (aEscTitle));
 
-   // The quad is Panel.dWidth x Panel.dHeight metres (scale mode 1). dScale
+   // The quad is Panel.dWidth x Panel.dHeight metres. dScale
    // sizes the painted card inside that quad; the rest stays transparent.
    {
       int  nPct   = (int) (s_dPanelScale * 100.0 + 0.5);
@@ -2035,7 +2045,7 @@ static void Legend_Open (void)
    if (Node_IsValid (s_qwLegend))
    {
       Node_Panel (s_qwLegend, aDoc);
-      Node_Bound (s_qwLegend, s_dPanelW, s_dPanelH, 0.0);
+      Node_Bound (s_qwLegend, 0.0, s_dPanelW, s_dPanelH);
    }
 
    s_bLegend = true;

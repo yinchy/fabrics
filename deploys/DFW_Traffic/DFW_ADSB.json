@@ -3,7 +3,7 @@
    "Services": [],
    "Modules": [
       {
-         "sUrl": "wasm/DFW_ADSB.wasm?v=6"
+         "sUrl": "wasm/DFW_ADSB.wasm?v=7"
       }
    ],
    "Primary": {

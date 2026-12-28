@@ -4,7 +4,7 @@
    "Services": {},
    "Modules": [
       {
-         "sUrl": "actionloader.wasm?v=3",
+         "sUrl": "actionloader.wasm?v=4",
          "sHash": ""
       }
    ],

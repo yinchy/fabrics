@@ -3,7 +3,7 @@
    "Services": [],
    "Modules": [
       {
-         "sUrl": "wasm/DFW_Traffic.wasm?v=24"
+         "sUrl": "wasm/DFW_Traffic.wasm?v=25"
       }
    ],
    "Primary": {

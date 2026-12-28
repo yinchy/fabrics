@@ -23,6 +23,9 @@ use serde_json::Value;
 const RX_HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;
 const Q_RX: [f64; 4] = [RX_HALF, 0.0, 0.0, RX_HALF];
 const Q_RX_INV: [f64; 4] = [-RX_HALF, 0.0, 0.0, RX_HALF];
+// Maps the new panel frame (front +X, right +Y, up +Z) onto the old one
+// (front +Z, right +X, up +Y): local X to Z, Y to X, Z to Y.
+const Q_PANEL: [f64; 4] = [-0.5, -0.5, -0.5, 0.5];
 const DEPTH_MAX: usize = 16;
 
 #[derive(Clone, Debug)]
@@ -973,20 +976,23 @@ fn Lay_Text (pItem: &mut ITEM, pNode: &Value, bYUp: bool)
       _ => [0.0, 0.0, 0.0, 1.0],
    };
 
-   // A panel is width along local X, height along local Y, facing +Z, and
-   // Sneeze does not spin it by Rx(+90) the way it spins a glTF. The words
-   // were authored in that same XY plane, so the node rotation is Rx * q,
-   // not the conjugate used for meshes. Identity text stands upright.
-   let qPanel = if bYUp { Normalize4 (Mul (Q_RX, qAuth)) } else { qAuth };
+   // Words were authored in the Y-up XY plane. The old panel used that same
+   // frame (width X, height Y, front +Z), and Sneeze did not spin it by
+   // Rx(+90) the way it spins a glTF, so the old node rotation was Rx * q.
+   // The panel now faces +X, with width along Y and height along Z, and it
+   // stands on its origin. Q_PANEL turns the new frame onto the old one, and
+   // the origin is dropped by half the height so the centre stays put.
+   let qOld = if bYUp { Normalize4 (Mul (Q_RX, qAuth)) } else { qAuth };
+   let qPanel = Normalize4 (Mul (qOld, Q_PANEL));
    let aScale = Take3 (pNode.get ("scale"), [1.0, 1.0, 1.0]);
    let sUpper = sAlign.to_ascii_uppercase ();
    let dX = if sUpper.contains ("LEFT") { dW * 0.5 } else if sUpper.contains ("RIGHT") { -dW * 0.5 } else { 0.0 };
    let dY = if sUpper.contains ("TOP") { -dH * 0.5 } else if sUpper.contains ("BOTTOM") { dH * 0.5 } else { 0.0 };
-   let aNudge = Rotate_Vec (qPanel, [dX, dY, 0.0]);
+   let aNudge = Rotate_Vec (qPanel, [0.0, dX, dY - dH * 0.5]);
 
    pItem.aRotation = qPanel;
    pItem.aScale = aScale;
-   pItem.aBound = [dW, dH, 0.0];
+   pItem.aBound = [0.0, dW, dH];
    pItem.aPosition[0] += aNudge[0];
    pItem.aPosition[1] += aNudge[1];
    pItem.aPosition[2] += aNudge[2];
@@ -1199,9 +1205,9 @@ mod tests
          }
          _ => panic! ("intro"),
       }
-      assert! (Near (pIntro.aRotation[0], RX_HALF) && Near (pIntro.aRotation[1], 0.0));
-      assert! (Near (pIntro.aRotation[2], 0.0) && Near (pIntro.aRotation[3], RX_HALF));
-      assert! (pIntro.aBound[0] < 2.0 && pIntro.aBound[1] < 1.0 && pIntro.aBound[2] == 0.0);
+      assert! (Near (pIntro.aRotation[0], 0.0) && Near (pIntro.aRotation[1], 0.0));
+      assert! (Near (pIntro.aRotation[2], -RX_HALF) && Near (pIntro.aRotation[3], RX_HALF));
+      assert! (pIntro.aBound[0] == 0.0 && pIntro.aBound[1] < 2.0 && pIntro.aBound[2] < 1.0);
       assert! (Near (pIntro.aScale[0], 1.0) && Near (pIntro.aScale[1], 1.0) && Near (pIntro.aScale[2], 1.0));
 
       let pPivot = pBuild.Root.aChild.iter ().find (|pChild| pChild.sName == "pivot").unwrap ();

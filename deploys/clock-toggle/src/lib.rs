@@ -6,14 +6,16 @@ use sneeze::*;
 // shown second stays close to the wall clock.
 const TICK_MS: i32 = 100;
 
-// Used when Data.Panel omits a field. Bound is metres at scale 1. Width and
-// height match so the square raster is not stretched. bScale 1 lets
-// Transform.Scale and any parent scale multiply that bound. bBillboard 1 faces the
-// camera; set it to 2 for Transform.Rotation to aim the panel.
+// Used when Data.Panel omits a field. Bound is [thickness, width, height] in
+// metres at scale 1: the host draws Bound.y wide and Bound.z tall, front along
+// local +X, standing on the origin. Width and height match so the square raster
+// is not stretched. Transform.Scale and any parent scale multiply that bound.
+// bBillboard 1 faces the camera; set it to 2 for Transform.Rotation to aim the
+// panel. An older [width, height, 0] bound is rewritten to this layout.
 const DEFAULT_POSITION: [f64; 3] = [0.0, 0.0, 0.0];
 const DEFAULT_ROTATION: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
 const DEFAULT_SCALE:    [f64; 3] = [1.0, 1.0, 1.0];
-const DEFAULT_BOUND:    [f64; 3] = [100.0, 100.0, 0.0];
+const DEFAULT_BOUND:    [f64; 3] = [0.0, 100.0, 100.0];
 const DEFAULT_WIDTH:     u32 = 0;
 const DEFAULT_HEIGHT:    u32 = 512;
 const DEFAULT_DENSITY:   u32 = 2;
@@ -159,6 +161,12 @@ fn Load_Place (pHost: &HOST) -> PLACE
    if let Some (sText) = pData.Get ("Panel.Properties.bDensity")   { pPlace.nDensity   = Fill_Int (&sText, pPlace.nDensity); }
    if let Some (sText) = pData.Get ("Panel.Properties.bScale")     { pPlace.nScale     = Fill_Int (&sText, pPlace.nScale); }
    if let Some (sText) = pData.Get ("Panel.Properties.bBillboard") { pPlace.nBillboard = Fill_Int (&sText, pPlace.nBillboard); }
+
+   // Older fabrics stored width and height in Bound x and y, with z unused.
+   if pPlace.aBound[2] <= 0.0 && pPlace.aBound[0] > 0.0 && pPlace.aBound[1] > 0.0
+   {
+      pPlace.aBound = [0.0, pPlace.aBound[0], pPlace.aBound[1]];
+   }
 
    pPlace
 }

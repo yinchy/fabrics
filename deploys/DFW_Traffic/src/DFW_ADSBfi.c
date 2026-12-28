@@ -529,8 +529,16 @@ static void Label_Load (HOST* pHost)
       aBound[2] = 0.0;
       if (Fill_Doubles (sBound, aBound, 3) >= 2)
       {
-         s_dLabelW = aBound[0];
-         s_dLabelH = aBound[1];
+         if (aBound[2] > 0.0)
+         {
+            s_dLabelW = aBound[1];
+            s_dLabelH = aBound[2];
+         }
+         else
+         {
+            s_dLabelW = aBound[0];
+            s_dLabelH = aBound[1];
+         }
       }
       free (sBound);
    }
@@ -862,13 +870,13 @@ static int Craft_Find_Icao (const char* sIcao)
 }
 
 // The icon's top sits about a quarter of its length above the node. dAbove
-// is further clearance. The panel is centered, so half its height is added
-// and the card's bottom clears the airframe.
+// is further clearance. The panel stands on its origin, so that point is the
+// card's bottom edge and the card rises clear of the airframe.
 static double Label_Lift (const CRAFT* p)
 {
    double dLen = (p != 0  &&  p->dLengthM > 0.0) ? p->dLengthM : 0.0;
 
-   return s_dLabelAbove + 0.25 * dLen + s_dLabelH * s_dLabelSY * 0.5;
+   return s_dLabelAbove + 0.25 * dLen;
 }
 
 static void Craft_Update_Pose (CRAFT* p)
@@ -1387,7 +1395,7 @@ static HNODE Label_Open (const CRAFT* p, const char* sSign)
    MapObject_Parent   (pPanel, s_wRootClass, s_twRootIx);
    MapObject_Name     (pPanel, aName);
    MapObject_Position  (pPanel, dX, dY, dZ);
-   MapObject_Scale_Axes (pPanel, s_dLabelSX, s_dLabelSY, 1.0);
+   MapObject_Scale_Axes (pPanel, 1.0, s_dLabelSX, s_dLabelSY);
    MapObject_Bound     (pPanel, 0.0, 0.0, 0.0);
    Label_Configure (pPanel);
 
@@ -1398,7 +1406,7 @@ static HNODE Label_Open (const CRAFT* p, const char* sSign)
       return 0;
 
    Node_Panel (qw, aDoc);
-   Node_Bound (qw, s_dLabelW, s_dLabelH, 0.0);
+   Node_Bound (qw, 0.0, s_dLabelW, s_dLabelH);
 
    if (!s_bLabelLogged)
    {
@@ -1633,7 +1641,7 @@ static void Legend_Open (void)
    MapObject_Parent   (pPanel, s_wRootClass, s_twRootIx);
    MapObject_Name     (pPanel, "Legend");
    MapObject_Position (pPanel, s_dPanelX, s_dPanelY, s_dPanelZ);
-   MapObject_Bound    (pPanel, s_dPanelW, s_dPanelH, 0.0);
+   MapObject_Bound    (pPanel, 0.0, s_dPanelW, s_dPanelH);
    MapObject_Scale    (pPanel, 1.0);
 
    s_qwLegend = Fabric_Node_Open (s_pHost, pPanel);

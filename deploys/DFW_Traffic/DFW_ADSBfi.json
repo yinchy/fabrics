@@ -3,7 +3,7 @@
    "Services": [],
    "Modules": [
       {
-         "sUrl": "wasm/DFW_ADSBfi.wasm?v=3"
+         "sUrl": "wasm/DFW_ADSBfi.wasm?v=4"
       }
    ],
    "Primary": {
@@ -44,7 +44,7 @@
             "Scale": [1, 1, 1]
          },
          "Bound": {
-            "Max": [50, 16, 0]
+            "Max": [0, 50, 16]
          },
          "dAbove": 12.0,
          "Properties": {

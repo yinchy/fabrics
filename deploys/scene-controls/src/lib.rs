@@ -367,8 +367,8 @@ impl INSTANCE for SCENE_CONTROLS
       let mut pPanelObject = SNEEZE_ABI_MAPOBJECT::Panel ();
       pPanelObject.Parent (pRoot.Class (), pRoot.ObjectIx ())
                   .Name ("Controls")
-                  .Position (0.0, -1.8, 1.3)
-                  .Bound (2.6, 1.6, 0.0);
+                  .Position (0.0, -1.8, 0.5)
+                  .Bound (0.0, 2.6, 1.6);
 
       let pPanel = pHost.Fabric ().Node_Open (&pPanelObject);
 

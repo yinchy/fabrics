@@ -222,11 +222,22 @@ fn Open_Node (pHost: &HOST, pParent: NODE, pItem: &ITEM, pGlyph: Option<&GLYPH>)
    let mut pObject = if pGlyph.is_some () { SNEEZE_ABI_MAPOBJECT::Panel () } else { SNEEZE_ABI_MAPOBJECT::Physical () };
    let sName = if pItem.sName.is_empty () { "Node" } else { pItem.sName.as_str () };
 
+   // Authored text scale still means width on X and height on Y. The host now
+   // multiplies panel width by scale Y and height by scale Z.
+   let aScale = if pGlyph.is_some ()
+   {
+      [pItem.aScale[0], pItem.aScale[0], pItem.aScale[1]]
+   }
+   else
+   {
+      pItem.aScale
+   };
+
    pObject.Name (sName)
           .Parent (pParent.Class (), pParent.ObjectIx ())
           .Position (pItem.aPosition[0], pItem.aPosition[1], pItem.aPosition[2])
           .Rotation (pItem.aRotation[0], pItem.aRotation[1], pItem.aRotation[2], pItem.aRotation[3])
-          .Scale_Axes (pItem.aScale[0], pItem.aScale[1], pItem.aScale[2]);
+          .Scale_Axes (aScale[0], aScale[1], aScale[2]);
 
    if let Some (pGlyph) = pGlyph
    {
@@ -289,13 +300,13 @@ fn Open_Item (pHost: &HOST, pParent: NODE, pItem: &ITEM, aLoad: &mut Vec<(NODE, 
 
          pNode.Panel (&pGlyph.sRml);
 
-         let aBound = if pItem.aBound.iter ().any (|dValue| dValue.abs () > 1.0e-9)
+         let aBound = if pItem.aBound[1] > 1.0e-9 && pItem.aBound[2] > 1.0e-9
          {
-            [pItem.aBound[0], pItem.aBound[1], 0.0]
+            pItem.aBound
          }
          else
          {
-            [1.0, 1.0, 0.0]
+            [0.0, 1.0, 1.0]
          };
 
          pNode.Bound (aBound[0], aBound[1], aBound[2]);

@@ -130,15 +130,20 @@ fn Choice (pHost: &HOST, sPath: &str, aName: &[&str]) -> u8
 
 fn Panel_Config (pHost: &HOST) -> PANEL_CONFIG
 {
-   let aBound = Numbers (pHost, "Panel.dd3Bound", [1.6, 0.9, 0.0]);
-   let aBound = if aBound[0] > 0.0 && aBound[1] > 0.0
+   let mut aBound = Numbers (pHost, "Panel.dd3Bound", [0.0, 1.6, 0.9]);
+   // Older fabrics stored width and height in x and y, with z unused.
+   if aBound[2] <= 0.0 && aBound[0] > 0.0 && aBound[1] > 0.0
+   {
+      aBound = [0.0, aBound[0], aBound[1]];
+   }
+   let aBound = if aBound[1] > 0.0 && aBound[2] > 0.0
    {
       aBound
    }
    else
    {
-      pHost.Console ().Warn ("html-panel: Data.Panel.dd3Bound x and y must be > 0; using 1.6 x 0.9");
-      [1.6, 0.9, 0.0]
+      pHost.Console ().Warn ("html-panel: Data.Panel.dd3Bound y and z must be > 0; using 1.6 x 0.9");
+      [0.0, 1.6, 0.9]
    };
 
    PANEL_CONFIG
@@ -416,7 +421,7 @@ impl INSTANCE for HTML_PANEL
 
       let sHome = Without_Fragment (&Resolve (pHost.Location ().Href (), &sRef)).to_string ();
 
-      pConsole.Info (&format! ("html-panel: panel {} x {} px, bound {} x {}", pConfig.nWidth, pConfig.nHeight, pConfig.aBound[0], pConfig.aBound[1]));
+      pConsole.Info (&format! ("html-panel: panel {} x {} px, bound {} x {}", pConfig.nWidth, pConfig.nHeight, pConfig.aBound[1], pConfig.aBound[2]));
 
       Pages ().push (PAGE
       {

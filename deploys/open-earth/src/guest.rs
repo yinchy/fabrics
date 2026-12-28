@@ -51,7 +51,7 @@ const METHOD_CLICK: u16 = 5;
 const METHOD_KEY: u16 = 60;
 
 const DEFAULT_PANEL_POSITION: [f64; 3] = [-325.0, 250.0, 241.0];
-const DEFAULT_PANEL_BOUND: [f64; 3] = [180.0, 240.0, 0.0];
+const DEFAULT_PANEL_BOUND: [f64; 3] = [0.0, 180.0, 240.0];
 
 #[link(wasm_import_module = "Sneeze")]
 extern "C"
@@ -1565,6 +1565,13 @@ fn Load_Place (pHost: &HOST) -> PLACE
    p.nDensity = int ("Panel.Properties.bDensity", p.nDensity);
    p.nScale = int ("Panel.Properties.bScale", p.nScale);
    p.nBillboard = int ("Panel.Properties.bBillboard", p.nBillboard);
+
+   // Older fabrics stored width and height in Bound x and y, with z unused.
+   if p.aBound[2] <= 0.0 && p.aBound[0] > 0.0 && p.aBound[1] > 0.0
+   {
+      p.aBound = [0.0, p.aBound[0], p.aBound[1]];
+   }
+
    p
 }
 

@@ -3,7 +3,7 @@
    "Services": [],
    "Modules": [
       {
-         "sUrl": "wasm/liveATC.wasm?v=4"
+         "sUrl": "wasm/liveATC.wasm?v=5"
       }
    ],
    "Primary": {
@@ -58,9 +58,9 @@
          },
          "Bound": {
             "Max": [
+               0,
                50,
-               16,
-               0
+               16
             ]
          },
          "dWidth": 50.0,

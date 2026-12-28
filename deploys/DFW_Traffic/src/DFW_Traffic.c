@@ -1273,7 +1273,7 @@ static void Legend_Open (void)
    MapObject_Parent   (pPanel, s_wRootClass, s_twRootIx);
    MapObject_Name     (pPanel, "Legend");
    MapObject_Position (pPanel, s_dPanelX, s_dPanelY, s_dPanelZ);
-   MapObject_Bound    (pPanel, s_dPanelW, s_dPanelH, 0.0);
+   MapObject_Bound    (pPanel, 0.0, s_dPanelW, s_dPanelH);
    MapObject_Scale    (pPanel, 1.0);
 
    s_qwLegend = Fabric_Node_Open (s_pHost, pPanel);

@@ -15,7 +15,7 @@ error card if the page can't be fetched.
       "sCss": ""
    },
    "Panel": {
-      "dd3Bound": [1.6, 0.9, 0],
+      "dd3Bound": [0, 1.6, 0.9],
       "nWidth": 1280,
       "nHeight": 720,
       "bDensity": 1,
@@ -44,15 +44,15 @@ names and defaults.
 
 | Key | Meaning | Default |
 |---|---|---|
-| `dd3Bound` | Panel size `[x, y, 0]`. Its x/y ratio is the panel's aspect. With `sScale: "node"` it's metres. | `[1.6, 0.9, 0]` |
+| `dd3Bound` | Panel size `[thickness, width, height]` in metres. Front faces local +X. The origin is the middle of the bottom edge. | `[0, 1.6, 0.9]` |
 | `nWidth`, `nHeight` | Raster (layout) size in CSS pixels, up to 4096. `0` follows the bound's aspect; both `0` is 512 tall. | `0`, `0` |
 | `bDensity` | `1` to `4`. Multiplies the raster; CSS `dp` units gain texels. | `1` |
-| `sScale` | `"fov"` keeps a constant fraction of the view; `"node"` makes the panel `dd3Bound` metres times `dd3Scale`. | `"fov"` |
+| `sScale` | Ignored by the current host. Size is always `dd3Bound` metres times `dd3Scale`. | |
 | `sBillboard` | `"world"`, `"camera"`, or `"off"` (use `dq4Rotation`). | `"world"` |
 | `sFilter` | `"mipmap"`, `"nearest"`, or `"linear"`. | `"mipmap"` |
 | `dp3Position`, `dq4Rotation`, `dd3Scale` | The panel node's transform. | origin, identity, 1 |
 
-Keep `nWidth : nHeight` equal to the `dd3Bound` x : y ratio, or the page stretches. The sample uses
+Keep `nWidth : nHeight` equal to the `dd3Bound` y : z ratio, or the page stretches. The sample uses
 1280 x 720 on a 1.6 x 0.9 bound. The page lays out at `nWidth` x `nHeight` CSS pixels, so that is
 its "window size".
 
