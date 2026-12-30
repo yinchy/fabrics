@@ -11,6 +11,8 @@
 // token on every tile, which the engine does not pass on; they are named in the
 // console and left out. So are imagery and terrain.
 //
+// The credits ion names for what is shown stay in front of the camera.
+//
 // Build (from this directory):
 //    cargo build --target wasm32-unknown-unknown --release --target-dir target
 // Output: target/wasm32-unknown-unknown/release/cesium_story.wasm
@@ -19,12 +21,22 @@
 #![allow (non_snake_case, non_camel_case_types, dead_code)]
 
 use serde_json::Value;
-use sneeze::abi::{kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_SET, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_SET, kSNEEZE_ABI_TYPE_VIEWPORT};
+use sneeze::abi::{kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_GET, kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_SET, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_GET, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_SET, kSNEEZE_ABI_TYPE_VIEWPORT};
 use sneeze::*;
 
 const ION: &str = "https://api.cesium.com";
 const REFERENCE_MAX: usize = 127;
 const ID_LEN: usize = 36;
+
+// The credits line. Lengths are in screen pixels at the default zoom, where the
+// eye's focal length is FOCAL pixels; it sits CREDIT_DROP below the middle.
+const FOCAL: f64 = 2688.0 * 0.35;
+const CREDIT_WIDTH: u32 = 420;
+const CREDIT_HEIGHT: u32 = 24;
+const CREDIT_DROP: f64 = 210.0;
+const CREDIT_HZ: i32 = 60;
+const EARTH_A: f64 = 6378137.0;
+const EARTH_B: f64 = 6356752.314245;
 
 #[derive (Clone, Copy, PartialEq)]
 enum STEP
@@ -50,6 +62,10 @@ struct APP
    aSpare:    Vec<ASSET>,      // in the story, but the slide says nothing about them
    pRoot:     Option<NODE>,
    aTileset:  Vec<NODE>,
+   asCredit:  Vec<String>,
+   pCredit:   Option<NODE>,
+   twTimer:   u64,
+   aPose:     [f64; 7],        // the camera the credits were last placed for
 }
 
 static mut APP_STATE: APP = APP
@@ -62,6 +78,10 @@ static mut APP_STATE: APP = APP
    aSpare:    Vec::new (),
    pRoot:     None,
    aTileset:  Vec::new (),
+   asCredit:  Vec::new (),
+   pCredit:   None,
+   twTimer:   0,
+   aPose:     [0.0; 7],
 };
 
 struct CESIUM_STORY;
@@ -326,13 +346,148 @@ fn Tileset_Open (pHost: &HOST, pApp: &mut APP, sName: &str, sUrl: &str)
    }
 }
 
+// --- Credits ----------------------------------------------------------------
+
+// What a credit says: its text, or its image's alt text.
+fn Credit_Text (sHtml: &str) -> String
+{
+   let mut sText = String::new ();
+   let mut bTag = false;
+
+   for c in sHtml.chars ()
+   {
+      match c
+      {
+         '<' => bTag = true,
+         '>' => bTag = false,
+         _ if !bTag => sText.push (c),
+         _ => {}
+      }
+   }
+
+   if sText.trim ().is_empty ()
+   {
+      sText = sHtml.split_once ("alt=\"").and_then (|(_, s)| s.split_once ('"')).map (|(s, _)| s.to_string ()).unwrap_or_default ();
+   }
+
+   sText.trim ().replace ('<', "").replace ('>', "")
+}
+
+fn Credit_Add (pHost: &HOST, pApp: &mut APP, jEnd: &Value)
+{
+   for jCredit in jEnd["attributions"].as_array ().into_iter ().flatten ()
+   {
+      let sText = Credit_Text (jCredit["html"].as_str ().unwrap_or (""));
+
+      if !sText.is_empty () && !pApp.asCredit.contains (&sText)
+      {
+         pApp.asCredit.push (sText);
+      }
+   }
+
+   if pApp.asCredit.is_empty ()
+   {
+      return;
+   }
+
+   if pApp.pCredit.is_none ()
+   {
+      let Some (pRoot) = pApp.pRoot.as_ref () else { return };
+      let mut pObject = SNEEZE_ABI_MAPOBJECT::Panel ();
+
+      // sneeze 0.2.0 names no panel properties, so they are written over the
+      // first fields of the same region: u16 width, u16 height, then u8
+      // reserved, billboard (1 = face the camera), density, filter (2 = linear).
+      pObject.Parent (pRoot.Class (), pRoot.ObjectIx ())
+             .Name ("Credits")
+             .Bound (0.0, CREDIT_WIDTH as f64 / FOCAL, CREDIT_HEIGHT as f64 / FOCAL)
+             .Properties_Celestial (f32::from_bits (CREDIT_WIDTH | CREDIT_HEIGHT << 16), f32::from_bits (1 << 8 | 2 << 16 | 2 << 24), 0, 0.0, 0.0);
+
+      let pNode = pHost.Fabric ().Node_Open (&pObject);
+
+      if !pNode.IsValid ()
+      {
+         Fail (pHost, "the credits were not created");
+         return;
+      }
+
+      pApp.pCredit = Some (pNode);
+      pApp.twTimer = pHost.Timer ().Interval (CREDIT_HZ, eSNEEZE_ABI_TIMER_UNIT::kSNEEZE_ABI_TIMER_UNIT_HZ, 0);
+   }
+
+   if let Some (pCredit) = pApp.pCredit.as_ref ()
+   {
+      pCredit.Panel (&format! (
+         "<rml><head><style>\
+         body {{ width: 100%; height: 100%; font-family: Inter; font-size: 13dp; color: #ffffff; }}\
+         div {{ display: block; width: 100%; height: 24dp; line-height: 24dp; text-align: center; background-color: rgba(0, 0, 0, 150); }}\
+         </style></head><body><div>{}</div></body></rml>",
+         pApp.asCredit.join ("  |  ").replace ('&', "&amp;")));
+   }
+
+   Credit_Place (pHost, pApp);
+}
+
+fn Viewport_Get<const N: usize> (pHost: &HOST, wMethod: u16) -> Option<[f64; N]>
+{
+   let mut aValue = [0.0f64; N];
+   let nSize = (N * 8) as i32;
+   let mut aPacket: Vec<u8> = Vec::with_capacity (24);
+
+   aPacket.extend_from_slice (&kSNEEZE_ABI_TYPE_VIEWPORT.to_le_bytes ());
+   aPacket.extend_from_slice (&wMethod.to_le_bytes ());
+   aPacket.extend_from_slice (&16u32.to_le_bytes ());
+   aPacket.extend_from_slice (&pHost.Index ().to_le_bytes ());
+   aPacket.extend_from_slice (&(aValue.as_mut_ptr () as i32).to_le_bytes ());
+   aPacket.extend_from_slice (&nSize.to_le_bytes ());
+
+   let nResult = unsafe { Call (aPacket.as_ptr () as i32, aPacket.len () as i32) };
+   let aValue = unsafe { core::ptr::read_volatile (&aValue) };
+
+   (nResult == nSize as i64 && aValue.iter ().all (|d| d.is_finite ())).then_some (aValue)
+}
+
+// Keeps the credits in front of the camera. They stand further off the higher
+// the camera is, where it also moves faster, so they hold still on the screen.
+fn Credit_Place (pHost: &HOST, pApp: &mut APP)
+{
+   let Some (pCredit) = pApp.pCredit.as_ref () else { return };
+   let Some (aEye) = Viewport_Get::<3> (pHost, kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_GET) else { return };
+   let Some ([dX, dY, dZ, dW]) = Viewport_Get::<4> (pHost, kSNEEZE_ABI_METHOD_VIEWPORT_ROTATION_GET) else { return };
+   let aPose = [aEye[0], aEye[1], aEye[2], dX, dY, dZ, dW];
+
+   if aPose == pApp.aPose
+   {
+      return;
+   }
+
+   let Some (aRadial) = Unit (aEye) else { return };
+   let aLook = [1.0 - 2.0 * (dY * dY + dZ * dZ), 2.0 * (dX * dY + dW * dZ), 2.0 * (dX * dZ - dW * dY)];
+   let dLevel: f64 = (0 .. 3).map (|i| aRadial[i] * aLook[i]).sum ();
+   let Some (aUp) = Unit ([0, 1, 2].map (|i| aRadial[i] - aLook[i] * dLevel)) else { return };
+
+   let dGround = 1.0 / ((aRadial[0].powi (2) + aRadial[1].powi (2)) / EARTH_A.powi (2) + aRadial[2].powi (2) / EARTH_B.powi (2)).sqrt ();
+   let dHeight = aEye.iter ().map (|d| d * d).sum::<f64> ().sqrt () - dGround;
+   let dAway = (dHeight * 0.1).clamp (2.0, 100_000.0);
+   let aPlace = [0, 1, 2].map (|i| aEye[i] + dAway * (aLook[i] - aUp[i] * CREDIT_DROP / FOCAL));
+
+   pCredit.Scale (dAway);
+   pCredit.Position (aPlace[0], aPlace[1], aPlace[2]);
+   pApp.aPose = aPose;
+}
+
 fn Endpoint_Read (pHost: &HOST, pApp: &mut APP, jEnd: &Value)
 {
    if let Some (pAsset) = pApp.aAsset.pop ()
    {
       match jEnd["options"]["url"].as_str ()
       {
-         Some (sUrl) => Tileset_Open (pHost, pApp, &pAsset.sName, sUrl),
+         Some (sUrl) =>
+         {
+            Tileset_Open (pHost, pApp, &pAsset.sName, sUrl);
+            Credit_Add (pHost, pApp, jEnd);
+         }
+
          None => Log (pHost, &format! ("not shown: {} (every tile needs an ion token)", pAsset.sName)),
       }
    }
@@ -411,10 +566,29 @@ impl INSTANCE for CESIUM_STORY
       }
    }
 
-   fn Close (_pHost: &HOST)
+   fn Timer (pHost: &HOST, twTimerIx: u64, _qwParam: u64)
    {
       let pApp = App ();
 
+      if twTimerIx == pApp.twTimer
+      {
+         Credit_Place (pHost, pApp);
+      }
+   }
+
+   fn Close (pHost: &HOST)
+   {
+      let pApp = App ();
+
+      if pApp.twTimer != 0
+      {
+         pHost.Timer ().Clear (pApp.twTimer);
+      }
+
+      pApp.twTimer = 0;
+      pApp.pCredit = None;
+      pApp.asCredit.clear ();
+      pApp.aPose = [0.0; 7];
       pApp.twRequest = 0;
       pApp.sToken.clear ();
       pApp.aAsset.clear ();
