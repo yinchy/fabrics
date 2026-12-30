@@ -1,0 +1,25 @@
+{
+   "Container": "cesium-story",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "cesium_story.wasm"
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "9EC4E8",
+      "Ambient": {
+         "fBrightness": 1.0,
+         "rgbColor": "FFFFFF"
+      }
+   },
+   "Data": {
+      "Story": {
+         "sUrl": "https://ion.cesium.com/stories/viewer/?id=ba2986b6-5438-454f-bffc-1cd999cca0a0"
+      },
+      "Camera": {
+         "Bounds": false,
+         "Scale": 1
+      }
+   }
+}
