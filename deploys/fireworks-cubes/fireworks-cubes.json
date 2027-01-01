@@ -1,0 +1,37 @@
+{
+   "Container": "fireworks-cubes",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "fireworks_cubes.wasm?v=1"
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "050814",
+      "Camera": {
+         "dp3Position": [-210.0, 0.0, 28.0],
+         "dq4Rotation": [0.0, -0.250400, 0.0, 0.968100],
+         "fZoom": 0.58
+      },
+      "Ambient": {
+         "fBrightness": 0.18,
+         "rgbColor": "8AA0C8"
+      },
+      "Directional": {
+         "fBrightness": 0.25,
+         "rgbColor": "C8D4F0",
+         "dq4Rotation": [0.0, 0.4226, 0.0, 0.9063]
+      }
+   },
+   "Data": {
+      "Cubes": {
+         "nCount": 18,
+         "dSizeMin": 2.0,
+         "dSizeMax": 10.0,
+         "dSpread": 70.0
+      },
+      "Fireworks": {
+         "sUrl": "../fireworks/fireworks.json"
+      }
+   }
+}

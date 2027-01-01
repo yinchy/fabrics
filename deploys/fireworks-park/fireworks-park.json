@@ -1,0 +1,35 @@
+{
+   "Container": "fireworks-park",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "fireworks_park.wasm?v=1"
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "050814",
+      "Camera": {
+         "dp3Position": [243.2, -388.6, 35.4],
+         "dq4Rotation": [0.0, -0.153921, 0.859394, 0.487597],
+         "fZoom": 0.62
+      },
+      "Ambient": {
+         "fBrightness": 0.028,
+         "rgbColor": "8AA0C8"
+      },
+      "Directional": {
+         "fBrightness": 0.142,
+         "rgbColor": "C8D4F0",
+         "dq4Rotation": [0.0, 0.4226, 0.0, 0.9063]
+      }
+   },
+   "Data": {
+      "Fireworks": {
+         "sUrl": "../fireworks/fireworks.json",
+         "dGroundM": 35.0
+      },
+      "MapTile": {
+         "sUrl": "https://cdn.rp1.com/fabric/geo/map-tile.json?lat_lon=[40.785091,-73.968285]&len_wid=[2000,2000]"
+      }
+   }
+}

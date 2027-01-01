@@ -1,0 +1,33 @@
+{
+   "Container": "fireworks",
+   "Services": {},
+   "Modules": [
+      {
+         "sUrl": "fireworks.wasm?v=9"
+      }
+   ],
+   "Primary": {
+      "rgbBackground": "050814",
+      "Camera": {
+         "dp3Position": [-155.0, 0.0, 24.0],
+         "dq4Rotation": [0.0, -0.250400, 0.0, 0.968100],
+         "fZoom": 0.78
+      },
+      "Ambient": {
+         "fBrightness": 0.18,
+         "rgbColor": "8AA0C8"
+      },
+      "Directional": {
+         "fBrightness": 0.25,
+         "rgbColor": "C8D4F0",
+         "dq4Rotation": [0.0, 0.4226, 0.0, 0.9063]
+      }
+   },
+   "Data": {
+      "Show": {
+         "nSparks": 48,
+         "nMaxLive": 6,
+         "dInterval": 0.90
+      }
+   }
+}
